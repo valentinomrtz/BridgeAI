@@ -264,3 +264,32 @@ input:focus, .modal textarea:focus { border-color: var(--accent); }
 .dl.del { background: rgba(229, 143, 143, .13); color: #f0b0b0; }
 .dl.ctx { color: var(--text-dim); }
 .dl.gap { color: var(--text-faint); font-style: italic; }
+
+/* ---------- Consumo ---------- */
+.usage { position: relative; flex: none; }
+.usage-pill { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); font-size: 12.5px; max-width: 380px; transition: background .15s, color .15s; }
+.usage-pill:hover { background: var(--bg-hover); color: var(--text); }
+.usage-pill #usage-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.usage-ring { display: grid; place-items: center; }
+.u-ring { width: 18px; height: 18px; }
+.u-ring circle { fill: none; stroke-width: 2.6; }
+.u-ring-bg { stroke: var(--border); }
+.u-ring-fg { stroke: var(--accent); stroke-linecap: round; }
+.u-ring.warn .u-ring-fg { stroke: #e3c07a; }
+.u-ring.crit .u-ring-fg { stroke: var(--danger); }
+.usage-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 360px; background: var(--bg-side); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.4); z-index: 25; padding: 14px 16px 10px; }
+.u-head { margin-bottom: 8px; }
+.u-name { font-family: var(--serif); font-size: 17px; color: var(--text); }
+.u-plat { font-size: 12px; color: var(--text-faint); margin-top: 2px; word-break: break-all; }
+.u-sec { border-top: 1px solid var(--border); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 10px; }
+.u-sec-title { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--text-faint); }
+.u-row { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.u-row-top { display: flex; justify-content: space-between; gap: 10px; color: var(--text-dim); }
+.u-val { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.u-bar { height: 6px; border-radius: 6px; background: var(--bg-elev); overflow: hidden; }
+.u-bar i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+.u-bar.warn i { background: #e3c07a; }
+.u-bar.crit i { background: var(--danger); }
+.u-extra { font-size: 12px; color: var(--text-faint); line-height: 1.45; }
+.u-foot { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-faint); }
+.u-foot .btn { padding: 5px 10px; font-size: 12px; white-space: nowrap; }

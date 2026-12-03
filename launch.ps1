@@ -45,6 +45,14 @@ if (-not (Test-Url 'http://127.0.0.1:3001/api/auth/status')) {
 
 # 2. Servidor del chat (puerto 3010)
 if (-not (Test-Url "$ChatUrl/freechat-health")) {
+    # Dependencias (pdf.js) la primera vez, o tras clonar el repositorio.
+    if (-not (Test-Path (Join-Path $Here 'node_modules\pdfjs-dist'))) {
+        $env:PATH = "$NodeDir;$env:PATH"
+        $npm = Join-Path $NodeDir 'npm.cmd'
+        $p = Start-Process -FilePath $npm -ArgumentList 'install', '--omit=dev', '--no-fund', '--no-audit' -WorkingDirectory $Here -WindowStyle Hidden -Wait -PassThru `
+            -RedirectStandardOutput (Join-Path $LogDir 'npm.log') -RedirectStandardError (Join-Path $LogDir 'npm.err.log')
+        if ($p.ExitCode -ne 0) { Show-Error "No se pudieron instalar las dependencias. Revisa $LogDir\npm.err.log" }
+    }
     Start-Process -FilePath $Node -ArgumentList "`"$Here\server.mjs`"" -WorkingDirectory $Here -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $LogDir 'freechat.log') -RedirectStandardError (Join-Path $LogDir 'freechat.err.log')
     if (-not (Wait-Url "$ChatUrl/freechat-health" 15)) {

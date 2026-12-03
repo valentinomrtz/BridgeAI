@@ -11,7 +11,7 @@ Chat de escritorio, con una estructura parecida a la de Claude, que envía tus m
 - Renombrar, borrar y buscar chats, volver a generar respuestas, detener una respuesta a medias.
 - Se abre en su propia ventana, sin barra de direcciones.
 
-Sin dependencias: solo Node.js y HTML, CSS y JavaScript sin frameworks.
+Casi sin dependencias: Node.js, HTML, CSS y JavaScript sin frameworks, y pdf.js para leer PDF (el lanzador lo instala solo la primera vez).
 
 ## Cómo funciona
 
@@ -23,6 +23,15 @@ Ventana BridgeAI  ──►  server.mjs (127.0.0.1:3010)  ──►  FreeLLMAPI 
 
 Para iniciar sesión se usan el email y la contraseña del panel de FreeLLMAPI. Con esa sesión, la app lee tu clave unificada y tus conversaciones. Ni la sesión ni la clave salen de tu ordenador, y no hay ninguna guardada en este repositorio.
 
+## Consumo
+
+Arriba a la derecha se ve el modelo en uso y cuánto lleva gastado hoy frente a su límite diario. El modelo en uso es el que hayas fijado en el selector o, en automático, el último que respondió en el chat. El anillo se pone ámbar al pasar del 80 % y rojo al pasar del 95 %. Al pulsarlo se abre el detalle:
+
+- **Hoy:** peticiones del día y tokens frente a sus límites, y uso del minuto actual.
+- **Mes:** tokens frente al presupuesto mensual, y peticiones y tokens de los últimos 30 días, con lo que habrían costado en un servicio de pago.
+
+Los datos salen de FreeLLMAPI (`/api/fallback/rate-limit-usage`, `/api/fallback/token-usage` y `/api/analytics/by-model`): son los mismos números que usa su router.
+
 ## Archivos y carpetas
 
 En **Instrucciones y ajustes → Carpetas con acceso** (o con el icono de carpeta junto al clip) pegas las rutas que BridgeAI puede usar. Tiene acceso a todo lo que haya dentro, a cualquier profundidad, y a nada fuera de ellas. Al principio no hay ninguna.
@@ -30,7 +39,7 @@ En **Instrucciones y ajustes → Carpetas con acceso** (o con el icono de carpet
 | Herramienta | Qué hace | ¿Pide permiso? |
 |---|---|---|
 | `list_directory` | Lista una carpeta (opcionalmente con subcarpetas) | No |
-| `read_file` | Lee archivos de texto (.md, .txt, .csv, código…) por tramos de 2000 líneas | No |
+| `read_file` | Lee archivos de texto (.md, .txt, .csv, código…) por tramos de 2000 líneas, y el texto de PDF por tramos de 40 páginas (con [pdf.js](https://mozilla.github.io/pdf.js/)). Los PDF escaneados (solo imágenes) no tienen texto legible | No |
 | `search_files` | Busca por nombre (`*.md`) o por texto contenido | No |
 | `write_file` | Crea o sobrescribe un archivo | **Sí**, con vista previa de los cambios |
 | `edit_file` | Sustituye un fragmento exacto de un archivo | **Sí**, con vista previa de los cambios |

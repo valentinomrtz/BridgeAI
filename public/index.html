@@ -51,6 +51,19 @@
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
       </button>
       <div id="chat-title" class="chat-title"></div>
+      <div class="spacer"></div>
+      <div class="usage">
+        <button id="usage-pill" class="usage-pill hidden" type="button">
+          <span id="usage-ring" class="usage-ring"></span><span id="usage-label"></span>
+        </button>
+        <div id="usage-pop" class="usage-pop hidden">
+          <div id="usage-body"></div>
+          <div class="u-foot">
+            <span>El día cuenta las últimas 24 h (Google: desde las 9:00, hora de España).</span>
+            <button id="usage-open-panel" type="button" class="btn ghost">Ver todo en el panel</button>
+          </div>
+        </div>
+      </div>
     </header>
 
     <section id="scroller">
@@ -121,6 +134,7 @@
 <div id="toast" class="toast hidden"></div>
 <script src="markdown.js"></script>
 <script src="tools.js"></script>
+<script src="usage.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

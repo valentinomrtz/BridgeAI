@@ -166,6 +166,11 @@
     if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
     loadModels();
     loadFolders();
+    if (!usageReady) {
+      usageReady = true;
+      BridgeUsage.init({ token: () => state.token, getCurrent: currentModel });
+    }
+    BridgeUsage.refresh(true);
     await refreshConvs();
     newChat();
   }
@@ -189,7 +194,23 @@
     return m?.name || id;
   }
 
+  let usageReady = false;
+
+  // El modelo "en uso": el fijado en el selector o, en automático, el último
+  // que respondió en este chat.
+  function currentModel() {
+    const answered = [...state.messages].reverse().find((m) => m.role === 'assistant' && m.meta?.model && !m.isError);
+    const pinned = state.model && !state.model.startsWith('auto') ? state.model : null;
+    if (pinned) {
+      const a = answered?.meta;
+      const match = a && (a.model === pinned || a.model.endsWith('/' + pinned) || pinned.endsWith('/' + a.model));
+      return match ? { modelId: a.model, platform: a.platform } : { modelId: pinned };
+    }
+    return answered ? { modelId: answered.meta.model, platform: answered.meta.platform } : {};
+  }
+
   function renderModelLabel() {
+    if (usageReady) BridgeUsage.refresh(false);
     $('model-label').textContent = modelName(state.model);
   }
 
@@ -409,6 +430,7 @@
     const box = $('messages');
     box.innerHTML = '';
     state.messages.forEach((m, i) => box.appendChild(renderMessage(m, i)));
+    if (usageReady && !state.busy) BridgeUsage.refresh(false);
   }
 
   function renderMessage(m, index) {
@@ -821,6 +843,7 @@
       renderAll();
       scrollToBottom();
       await persist();
+      if (usageReady) BridgeUsage.refresh(true);
     }
   }
 

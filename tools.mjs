@@ -93,10 +93,56 @@ async function readText(p) {
   const st = await fs.stat(p);
   if (st.isDirectory()) throw new ToolError(`${p} es una carpeta. Usa list_directory.`);
   const buf = await fs.readFile(p);
-  if (looksBinary(buf)) throw new ToolError(`${path.basename(p)} es un archivo binario (${path.extname(p) || 'sin extensión'}); solo puedo leer archivos de texto (.md, .txt, código, .csv, .json…).`);
+  if (looksBinary(buf)) throw new ToolError(`${path.basename(p)} es un archivo binario (${path.extname(p) || 'sin extensión'}); solo puedo leer archivos de texto (.md, .txt, código, .csv, .json…) y PDF.`);
   let text = buf.toString('utf8');
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   return { text, size: st.size };
+}
+
+// ---------- PDF ----------
+const MAX_PDF_PAGES = 40;
+let pdfjs = null; // se carga solo la primera vez que hace falta
+
+async function readPdf(p, startPage = 1, maxPages = MAX_PDF_PAGES) {
+  pdfjs ??= await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const data = new Uint8Array(await fs.readFile(p));
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data, useSystemFonts: true, isEvalSupported: false, verbosity: 0 }).promise;
+  } catch (err) {
+    if (err?.name === 'PasswordException') throw new ToolError('El PDF está protegido con contraseña.');
+    throw new ToolError('No se pudo abrir el PDF: ' + (err?.message || err));
+  }
+  try {
+    const total = doc.numPages;
+    const start = Math.min(Math.max(1, Number(startPage) || 1), total);
+    const end = Math.min(total, start - 1 + Math.max(1, Math.min(Number(maxPages) || MAX_PDF_PAGES, MAX_PDF_PAGES)));
+    const parts = [];
+    let chars = 0, bytes = 0, lastPage = start - 1;
+    for (let n = start; n <= end; n++) {
+      const tc = await (await doc.getPage(n)).getTextContent();
+      const text = tc.items.map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      const block = `--- Página ${n} ---\n${text}`;
+      bytes += Buffer.byteLength(block);
+      if (bytes > MAX_READ_BYTES && parts.length) break;
+      parts.push(block);
+      chars += text.length;
+      lastPage = n;
+    }
+    const pagesRead = lastPage - start + 1;
+    const scanned = chars < pagesRead * 15;
+    return {
+      total_pages: total,
+      showing: `páginas ${start}-${lastPage}`,
+      content: parts.join('\n\n'),
+      note: [
+        scanned ? 'Apenas hay texto: probablemente es un PDF escaneado (imágenes). No puedo leer el texto de imágenes.' : '',
+        lastPage < total ? `Hay más páginas: vuelve a llamar con start_page=${lastPage + 1}.` : '',
+      ].filter(Boolean).join(' ') || undefined,
+    };
+  } finally {
+    doc.destroy();
+  }
 }
 
 const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
@@ -165,8 +211,13 @@ export const TOOLS = {
 
   read_file: {
     mutating: false,
-    async run(store, { path: p, start_line = 1, max_lines = MAX_READ_LINES }) {
+    async run(store, { path: p, start_line = 1, max_lines = MAX_READ_LINES, start_page = 1, max_pages = MAX_PDF_PAGES }) {
       const t = await resolveSafe(store, p);
+      if (path.extname(t.path).toLowerCase() === '.pdf') {
+        const st = await fs.stat(t.path);
+        if (st.size > 100 * 1024 * 1024) throw new ToolError('El PDF es demasiado grande (más de 100 MB).');
+        return { path: t.path, ...(await readPdf(t.path, start_page, max_pages)) };
+      }
       const { text, size } = await readText(t.path);
       if (size > 20 * 1024 * 1024) throw new ToolError('El archivo es demasiado grande (más de 20 MB).');
       const lines = text.split(/\r?\n/);

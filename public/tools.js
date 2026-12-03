@@ -16,10 +16,12 @@
       recursive: { type: 'boolean', description: 'Incluir subcarpetas (por defecto false).' },
       max_depth: { type: 'integer', description: 'Profundidad máxima si recursive=true (1-6, por defecto 3).' },
     }, ['path']),
-    fn('read_file', 'Lee un archivo de texto (.md, .txt, .csv, .json, código…). Devuelve como mucho 2000 líneas; usa start_line para seguir.', {
+    fn('read_file', 'Lee un archivo de texto (.md, .txt, .csv, .json, código…) o el texto de un PDF. Texto: como mucho 2000 líneas por llamada (usa start_line para seguir). PDF: como mucho 40 páginas por llamada (usa start_page para seguir); los PDF escaneados (solo imágenes) no tienen texto legible.', {
       path: str('Ruta absoluta del archivo.'),
-      start_line: { type: 'integer', description: 'Primera línea a leer (empieza en 1).' },
-      max_lines: { type: 'integer', description: 'Número máximo de líneas (máx. 2000).' },
+      start_line: { type: 'integer', description: 'Archivos de texto: primera línea a leer (empieza en 1).' },
+      max_lines: { type: 'integer', description: 'Archivos de texto: número máximo de líneas (máx. 2000).' },
+      start_page: { type: 'integer', description: 'PDF: primera página a leer (empieza en 1).' },
+      max_pages: { type: 'integer', description: 'PDF: número máximo de páginas (máx. 40).' },
     }, ['path']),
     fn('search_files', 'Busca archivos por nombre (admite * y ?) y/o por texto contenido, dentro de una carpeta y sus subcarpetas.', {
       path: str('Carpeta donde buscar (ruta absoluta).'),
@@ -206,7 +208,7 @@
   // Texto corto del resultado, para mostrar (no es lo que recibe el modelo).
   function summarize(name, result) {
     if (!result) return '';
-    if (name === 'read_file') return `${result.showing} de ${result.total_lines}\n\n` + String(result.content || '').slice(0, 1500) + (String(result.content || '').length > 1500 ? '\n…' : '');
+    if (name === 'read_file') return `${result.showing} de ${result.total_pages ?? result.total_lines}${result.note ? '\n' + result.note : ''}\n\n` + String(result.content || '').slice(0, 1500) + (String(result.content || '').length > 1500 ? '\n…' : '');
     if (name === 'list_directory') return (result.entries || []).slice(0, 60).join('\n') + ((result.entries || []).length > 60 ? '\n…' : '');
     if (name === 'search_files') return (result.results || []).slice(0, 30).map((r) => r.path + (r.matches ? '\n    ' + r.matches.join('\n    ') : '')).join('\n') || 'Sin resultados';
     if (name === 'list_allowed_folders') return (result.folders || []).join('\n') || 'Ninguna';
