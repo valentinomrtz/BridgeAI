@@ -69,6 +69,10 @@
             <svg viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
           </button>
           <input id="file" type="file" accept="image/*" multiple hidden>
+          <button type="button" id="folders-chip" class="folders-chip" aria-label="Carpetas con acceso">
+            <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span id="folders-count"></span>
+          </button>
           <div class="spacer"></div>
           <div class="model-picker">
             <button type="button" id="model-btn" class="model-btn"><span id="model-label">auto</span>
@@ -95,7 +99,16 @@
   <div class="modal-card">
     <h2>Instrucciones fijas</h2>
     <p class="muted">Se envían al modelo al principio de todos los chats: personalidad, idioma, reglas…</p>
-    <textarea id="system-prompt" rows="9" placeholder="Por ejemplo: Responde siempre en español, de forma clara y concisa."></textarea>
+    <textarea id="system-prompt" rows="6" placeholder="Por ejemplo: Responde siempre en español, de forma clara y concisa."></textarea>
+
+    <h2 class="sec">Carpetas con acceso</h2>
+    <p class="muted">BridgeAI puede leer, buscar y, con tu permiso, modificar archivos dentro de estas carpetas y todas sus subcarpetas. Lo que lea se envía al proveedor del modelo que responda: no añadas carpetas con información privada.</p>
+    <div id="folder-list" class="folder-list"></div>
+    <div class="folder-add">
+      <input id="folder-input" type="text" placeholder="Pega la ruta, por ejemplo C:\Users\MSI_020\Desktop\Proyecto" spellcheck="false">
+      <button id="folder-add" type="button" class="btn ghost">Añadir</button>
+    </div>
+    <div id="settings-error" class="error-text"></div>
     <div class="modal-actions">
       <button id="logout" class="btn ghost">Cerrar sesión</button>
       <div class="spacer"></div>
@@ -107,6 +120,7 @@
 
 <div id="toast" class="toast hidden"></div>
 <script src="markdown.js"></script>
+<script src="tools.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -32,6 +32,9 @@
     createPromise: null,
     systemPrompt: localStorage.getItem(SYSTEM_KEY) || '',
     search: '',
+    folders: [],
+    folderDraft: [],
+    pendingDecision: null,
   };
 
   // ---------- Utilidades ----------
@@ -61,8 +64,37 @@
     return line.length > 40 ? line.slice(0, 39).trimEnd() + '…' : line;
   }
 
+  // Lo que se guarda en FreeLLMAPI: sin el estado de streaming ni los pasos de
+  // herramientas (el Playground no los conoce; se guardan aparte, en local).
   function stored(messages) {
-    return messages.map(({ streaming, ...m }) => m);
+    return messages.map(({ streaming, steps, ...m }) => m);
+  }
+
+  const STEPS_KEY = 'bridgeai.steps';
+  function readStepsStore() {
+    try { return JSON.parse(localStorage.getItem(STEPS_KEY) || '{}'); } catch { return {}; }
+  }
+  function saveSteps(convId, messages) {
+    const all = readStepsStore();
+    const mine = {};
+    messages.forEach((m, i) => {
+      if (!m.steps?.length) return;
+      mine[i] = m.steps.map((s) => ({
+        name: s.name,
+        status: s.status,
+        args: Object.fromEntries(Object.entries(s.args || {}).map(([k, v]) => [k, typeof v === 'string' && v.length > 300 ? v.slice(0, 300) + '…' : v])),
+        summary: s.summary ? s.summary.slice(0, 1500) : undefined,
+        error: s.error,
+      }));
+    });
+    if (Object.keys(mine).length) all[convId] = mine; else delete all[convId];
+    try { localStorage.setItem(STEPS_KEY, JSON.stringify(all)); }
+    catch { /* almacenamiento lleno: no es crítico */ }
+  }
+  function restoreSteps(convId, messages) {
+    const mine = readStepsStore()[convId];
+    if (!mine) return;
+    for (const [i, steps] of Object.entries(mine)) if (messages[i]?.role === 'assistant') messages[i].steps = steps;
   }
 
   function greeting() {
@@ -133,6 +165,7 @@
     $('user-email').textContent = state.email;
     if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
     loadModels();
+    loadFolders();
     await refreshConvs();
     newChat();
   }
@@ -297,6 +330,7 @@
     }
     api('/api/conversations/' + c.id, { method: 'DELETE' }).then(() => {
       state.convs = state.convs.filter((x) => x.id !== c.id);
+      saveSteps(c.id, []);
       if (c.id === state.activeId) newChat(); else renderConvs();
     }).catch((err) => toast('No se pudo borrar: ' + err.message));
   }
@@ -308,6 +342,7 @@
       state.activeId = conv.id;
       state.title = conv.title || '';
       state.messages = conv.messages || [];
+      restoreSteps(conv.id, state.messages);
       state.createPromise = null;
       if (conv.model && conv.model !== 'fusion') { state.model = conv.model; renderModelLabel(); }
       renderAll();
@@ -352,6 +387,7 @@
       } else {
         await api('/api/conversations/' + state.activeId, { method: 'PUT', body: JSON.stringify(body) });
       }
+      saveSteps(state.activeId, state.messages);
       $('chat-title').textContent = state.title;
       const existing = state.convs.find((c) => c.id === state.activeId);
       if (existing) { existing.title = state.title; existing.updatedAt = Date.now(); renderConvs(); }
@@ -411,16 +447,23 @@
       d.append(s, t);
       el.appendChild(d);
     }
+    if (m.steps?.length) {
+      const steps = document.createElement('div');
+      steps.className = 'tool-steps';
+      for (const s of m.steps) steps.appendChild(BridgeTools.renderStep(s, (ok) => state.pendingDecision?.(ok)));
+      el.appendChild(steps);
+    }
+    const waiting = m.streaming && m.steps?.some((s) => s.status === 'pending' || s.status === 'running');
     const body = document.createElement('div');
     body.className = 'body';
     if (m.isError) body.textContent = m.content;
-    else if (m.streaming && !m.content && !m.reasoning) body.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    else if (m.streaming && !m.content && !m.reasoning && !waiting) body.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
     else body.innerHTML = window.renderMarkdown(m.content);
-    if (m.streaming && m.content) {
+    if (m.streaming && m.content && !waiting) {
       const last = body.lastElementChild;
       (last && /^(P|LI|H\d)$/.test(last.tagName) ? last : body).classList.add('cursor');
     }
-    el.appendChild(body);
+    if (body.innerHTML) el.appendChild(body);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
@@ -517,9 +560,195 @@
     state.controller?.abort();
   }
 
+  const MAX_TOOL_ROUNDS = 25;
+  const MAX_TOOL_RESULT_CHARS = 60000;
+
+  // Contenido que se envía al modelo para un mensaje guardado. A las respuestas
+  // que usaron herramientas se les añade una nota, para que el modelo sepa en
+  // turnos posteriores qué archivos tocó.
+  function apiContent(m) {
+    if (m.role === 'assistant' && m.steps?.length) {
+      const used = m.steps.map((s) => `${BridgeTools.LABELS[s.name] || s.name} ${BridgeTools.describe(s.name, s.args)} (${s.status === 'ok' ? 'hecho' : s.status === 'denied' ? 'rechazado por el usuario' : 'error'})`);
+      return m.content + '\n\n[Herramientas usadas en este turno: ' + used.join('; ') + ']';
+    }
+    return toContent(m);
+  }
+
+  async function bridgeTool(name, args, mode) {
+    const res = await fetch('/bridge/tool', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+      body: JSON.stringify({ name, args, mode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Error ' + res.status);
+    return data.result;
+  }
+
+  // Una llamada a /v1/chat/completions. Va añadiendo el texto a `reply` y
+  // devuelve las herramientas que el modelo haya pedido.
+  async function streamOnce(body, signal, reply, paint) {
+    const res = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey },
+      body: JSON.stringify(body),
+      signal,
+    });
+    const routed = res.headers.get('X-Routed-Via');
+    if (routed) { reply.meta.platform = routed.split('/')[0]; reply.meta.model = routed.split('/').slice(1).join('/'); }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(err?.error?.message || 'Error HTTP ' + res.status), { isApi: true });
+    }
+    let text = '';
+    const calls = [];
+    const startLen = reply.content.length;
+    const addText = (t) => {
+      if (!t) return;
+      if (!text && startLen && !reply.content.endsWith('\n\n')) reply.content += '\n\n';
+      text += t;
+      reply.content += t;
+    };
+    const addCall = (tc) => {
+      const i = typeof tc.index === 'number' ? tc.index : calls.length;
+      const c = (calls[i] ??= { id: '', type: 'function', function: { name: '', arguments: '' } });
+      if (tc.id) c.id = tc.id;
+      if (tc.function?.name) c.function.name += tc.function.name;
+      if (tc.function?.arguments) c.function.arguments += typeof tc.function.arguments === 'string' ? tc.function.arguments : JSON.stringify(tc.function.arguments);
+    };
+
+    const type = res.headers.get('Content-Type') || '';
+    if (!type.includes('text/event-stream')) {
+      const data = await res.json();
+      const msg = data.choices?.[0]?.message || {};
+      addText(msg.content || '');
+      if (msg.reasoning_content) reply.reasoning += msg.reasoning_content;
+      (msg.tool_calls || []).forEach((tc, index) => addCall({ ...tc, index }));
+      if (data._routed_via) { reply.meta.platform = data._routed_via.platform; reply.meta.model = data._routed_via.model; }
+    } else {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let streamError = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let cut;
+        while ((cut = buf.search(/\r?\n\r?\n/)) !== -1) {
+          const block = buf.slice(0, cut);
+          buf = buf.slice(cut).replace(/^\r?\n\r?\n/, '');
+          const data = block.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
+          if (!data || data === '[DONE]') continue;
+          let json;
+          try { json = JSON.parse(data); } catch { continue; }
+          if (json.error) { streamError = json.error.message || String(json.error); continue; }
+          const delta = json.choices?.[0]?.delta || {};
+          if (typeof delta.content === 'string') addText(delta.content);
+          const r = delta.reasoning_content ?? delta.reasoning;
+          if (typeof r === 'string') reply.reasoning += r;
+          if (Array.isArray(delta.tool_calls)) delta.tool_calls.forEach(addCall);
+          if (json.model && !reply.meta.model) reply.meta.model = json.model;
+          paint();
+        }
+      }
+      if (streamError && !text && !calls.length) throw Object.assign(new Error(streamError), { isApi: true });
+    }
+    const toolCalls = calls.filter((c) => c && c.function.name).map((c, i) => ({ ...c, id: c.id || `call_${Date.now().toString(36)}_${i}` }));
+    return { text, toolCalls };
+  }
+
+  // Los modelos pequeños suelen mandar rutas de Windows sin escapar
+  // ({"path":"C:\Users\..."}), que no es JSON válido: se reparan las barras
+  // invertidas sueltas antes de rendirse.
+  // Ojo: "C:\Users\tu\notas.md" sin escapar SÍ es JSON válido, pero \t y \n
+  // se convierten en tabulador y salto de línea; por eso también se repara
+  // cuando una ruta sale con caracteres de control.
+  const PATH_KEYS = ['path', 'from', 'to'];
+  function repairBackslashes(raw) {
+    return String(raw)
+      .replace(/\\\\/g, '\u0001')      // pares ya escapados
+      .replace(/\\(?!")/g, '\\\\')      // cualquier barra suelta pasa a literal
+      .replace(/\u0001/g, '\\\\');
+  }
+  // Reparación mínima: solo las barras que no forman un escape JSON válido
+  // (\U, \D, \M…). Respeta \n y \t, que en el contenido suelen ser saltos reales.
+  function repairInvalidEscapes(raw) {
+    return String(raw)
+      .replace(/\\\\/g, '\u0001')
+      .replace(/\\(?!["\/bfnrtu])/g, '\\\\')
+      .replace(/\\u(?![0-9a-fA-F]{4})/g, '\\\\u')
+      .replace(/\u0001/g, '\\\\');
+  }
+  const tryJson = (s) => { try { const v = JSON.parse(s); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
+  function parseArgs(raw) {
+    if (!raw || !String(raw).trim()) return {};
+    const args = tryJson(raw) || tryJson(repairInvalidEscapes(raw));
+    const brokenPath = (o) => PATH_KEYS.some((k) => typeof o[k] === 'string' && /[\b\f\n\r\t]/.test(o[k]));
+    if (args && !brokenPath(args)) return args;
+    // Rutas con \t, \n… convertidos en caracteres de control: tomar las rutas
+    // de la reparación completa y dejar el resto (p. ej. content) como vino.
+    const full = tryJson(repairBackslashes(raw));
+    if (args && full) {
+      for (const k of PATH_KEYS) if (typeof full[k] === 'string') args[k] = full[k];
+      return args;
+    }
+    return args || full;
+  }
+
+  // Ejecuta una herramienta pedida por el modelo; las que modifican algo
+  // esperan a que el usuario pulse Permitir. Devuelve el texto para el modelo.
+  async function executeCall(call, reply, paintNow, signal) {
+    const name = call.function.name;
+    const args = parseArgs(call.function.arguments);
+    const step = { name, args: args || {}, status: 'running' };
+    reply.steps.push(step);
+    if (!args) {
+      step.status = 'error';
+      step.error = 'El modelo envió argumentos que no se pueden interpretar.';
+      paintNow();
+      return JSON.stringify({ error: 'Los argumentos no son JSON válido. Escapa las barras invertidas de las rutas (C:\\\\Users\\\\...) y vuelve a intentarlo.' });
+    }
+    paintNow();
+
+    try {
+      if (!BridgeTools.DEFS.some((d) => d.function.name === name)) throw new Error('Herramienta desconocida: ' + name);
+      if (BridgeTools.MUTATING.has(name)) {
+        step.preview = await bridgeTool(name, args, 'preview');
+        step.status = 'pending';
+        paintNow();
+        const approved = await new Promise((resolve) => {
+          state.pendingDecision = resolve;
+          signal.addEventListener('abort', () => resolve(false), { once: true });
+        });
+        state.pendingDecision = null;
+        delete step.preview;
+        if (!approved) {
+          step.status = 'denied';
+          paintNow();
+          return JSON.stringify({ error: 'El usuario ha rechazado este cambio. No lo repitas; pregúntale qué prefiere.' });
+        }
+        step.status = 'running';
+        paintNow();
+      }
+      const result = await bridgeTool(name, args, 'run');
+      step.status = 'ok';
+      step.summary = BridgeTools.summarize(name, result);
+      paintNow();
+      const out = JSON.stringify(result);
+      return out.length > MAX_TOOL_RESULT_CHARS ? out.slice(0, MAX_TOOL_RESULT_CHARS) + '…(recortado)' : out;
+    } catch (err) {
+      delete step.preview;
+      step.status = 'error';
+      step.error = err.message;
+      paintNow();
+      return JSON.stringify({ error: err.message });
+    }
+  }
+
   async function complete() {
     const history = state.messages.filter((m) => !m.isError);
-    const reply = { role: 'assistant', content: '', reasoning: '', streaming: true, meta: {} };
+    const reply = { role: 'assistant', content: '', reasoning: '', streaming: true, meta: {}, steps: [] };
     state.messages.push(reply);
     renderAll();
     scrollToBottom(true);
@@ -527,84 +756,65 @@
     const index = state.messages.length - 1;
     setBusy(true);
 
-    const body = {
-      messages: [
-        ...(state.systemPrompt.trim() ? [{ role: 'system', content: state.systemPrompt.trim() }] : []),
-        ...history.map((m) => ({ role: m.role, content: toContent(m) })),
-      ],
-      stream: true,
-    };
-    if (state.model !== 'auto') body.model = state.model;
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders)].filter(Boolean).join('\n\n');
+    const convo = [
+      { role: 'system', content: system },
+      ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
+    ];
+    const useTools = state.folders.length > 0;
 
     const controller = new AbortController();
     state.controller = controller;
     const start = Date.now();
     let frame = 0;
+    const paintNow = () => { cancelAnimationFrame(frame); frame = 0; const n = node(); if (n) fillAssistant(n, reply, index); scrollToBottom(); };
     const paint = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => { frame = 0; const n = node(); if (n) fillAssistant(n, reply, index); scrollToBottom(); });
     };
 
+    let failedRounds = 0;
     try {
-      const res = await fetch('/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      const routed = res.headers.get('X-Routed-Via');
-      if (routed) { reply.meta.platform = routed.split('/')[0]; reply.meta.model = routed.split('/').slice(1).join('/'); }
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw Object.assign(new Error(err?.error?.message || 'Error HTTP ' + res.status), { isApi: true });
-      }
-      const type = res.headers.get('Content-Type') || '';
-      if (!type.includes('text/event-stream')) {
-        const data = await res.json();
-        reply.content = data.choices?.[0]?.message?.content ?? '';
-        reply.reasoning = data.choices?.[0]?.message?.reasoning_content || '';
-        if (data._routed_via) { reply.meta.platform = data._routed_via.platform; reply.meta.model = data._routed_via.model; }
-      } else {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = '';
-        let streamError = '';
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          let cut;
-          while ((cut = buf.search(/\r?\n\r?\n/)) !== -1) {
-            const block = buf.slice(0, cut);
-            buf = buf.slice(cut).replace(/^\r?\n\r?\n/, '');
-            const data = block.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
-            if (!data || data === '[DONE]') continue;
-            let json;
-            try { json = JSON.parse(data); } catch { continue; }
-            if (json.error) { streamError = json.error.message || String(json.error); continue; }
-            const delta = json.choices?.[0]?.delta || {};
-            if (typeof delta.content === 'string') reply.content += delta.content;
-            const r = delta.reasoning_content ?? delta.reasoning;
-            if (typeof r === 'string') reply.reasoning += r;
-            if (json.model && !reply.meta.model) reply.meta.model = json.model;
-            paint();
-          }
+      for (let round = 0; ; round++) {
+        const body = { messages: convo, stream: true };
+        if (useTools) { body.tools = BridgeTools.DEFS; body.tool_choice = 'auto'; }
+        if (state.model !== 'auto') body.model = state.model;
+        const { text, toolCalls } = await streamOnce(body, controller.signal, reply, paint);
+        if (!toolCalls.length) break;
+        if (round >= MAX_TOOL_ROUNDS) {
+          reply.content += '\n\n*(He parado: se alcanzó el límite de ' + MAX_TOOL_ROUNDS + ' pasos con herramientas.)*';
+          break;
         }
-        if (streamError && !reply.content) throw Object.assign(new Error(streamError), { isApi: true });
+        convo.push({ role: 'assistant', content: text || null, tool_calls: toolCalls });
+        const before = reply.steps.length;
+        for (const call of toolCalls) {
+          const result = await executeCall(call, reply, paintNow, controller.signal);
+          convo.push({ role: 'tool', tool_call_id: call.id, content: result });
+          if (controller.signal.aborted) throw new DOMException('Detenido', 'AbortError');
+        }
+        // Cortar si el modelo encadena rondas en las que todo falla.
+        failedRounds = reply.steps.slice(before).every((s) => s.status === 'error') ? failedRounds + 1 : 0;
+        if (failedRounds >= 3) {
+          reply.content += (reply.content ? '\n\n' : '') + '*(He parado: el modelo ha fallado 3 veces seguidas al usar las herramientas. Prueba otra vez o elige otro modelo en el selector.)*';
+          break;
+        }
       }
-      if (!reply.content && !reply.reasoning) throw Object.assign(new Error('El modelo no devolvió ninguna respuesta. Prueba otra vez o elige otro modelo.'), { isApi: true });
+      if (!reply.content && !reply.reasoning && !reply.steps.length) throw Object.assign(new Error('El modelo no devolvió ninguna respuesta. Prueba otra vez o elige otro modelo.'), { isApi: true });
     } catch (err) {
       if (err.name === 'AbortError') {
         if (!reply.content) reply.content = '*(Respuesta detenida)*';
       } else {
-        reply.isError = true;
-        reply.content = err.isApi ? err.message : 'No se pudo conectar con FreeLLMAPI. ¿Está arrancado?';
-        reply.reasoning = '';
+        reply.isError = !reply.steps.length;
+        const msg = err.isApi ? err.message : 'No se pudo conectar con FreeLLMAPI. ¿Está arrancado?';
+        reply.content = reply.isError ? msg : (reply.content ? reply.content + '\n\n' : '') + '**Error:** ' + msg;
+        if (reply.isError) reply.reasoning = '';
       }
     } finally {
       cancelAnimationFrame(frame); frame = 0;
+      state.pendingDecision = null;
       delete reply.streaming;
       if (!reply.reasoning) delete reply.reasoning;
+      if (!reply.steps.length) delete reply.steps;
       reply.meta.latency = Date.now() - start;
       state.controller = null;
       setBusy(false);
@@ -708,18 +918,94 @@
   $('new-chat').addEventListener('click', newChat);
   $('search').addEventListener('input', (e) => { state.search = e.target.value.trim(); renderConvs(); });
 
-  $('open-settings').addEventListener('click', () => {
+  // ---------- Carpetas con acceso ----------
+  async function loadFolders() {
+    try {
+      const res = await fetch('/bridge/folders', { headers: { Authorization: 'Bearer ' + state.token } });
+      const data = await res.json();
+      state.folders = res.ok ? data.folders || [] : [];
+    } catch {
+      state.folders = [];
+    }
+    renderFolderChip();
+  }
+
+  function renderFolderChip() {
+    const n = state.folders.length;
+    $('folders-count').textContent = n ? String(n) : '';
+    $('folders-chip').classList.toggle('on', n > 0);
+    $('folders-chip').title = n ? 'Acceso a archivos:\n' + state.folders.join('\n') : 'Sin acceso a archivos. Pulsa para autorizar una carpeta.';
+  }
+
+  function renderFolderDraft() {
+    const list = $('folder-list');
+    list.innerHTML = '';
+    if (!state.folderDraft.length) {
+      list.innerHTML = '<div class="folder-empty">Ninguna. BridgeAI no puede ver ni tocar tus archivos.</div>';
+      return;
+    }
+    for (const f of state.folderDraft) {
+      const row = document.createElement('div');
+      row.className = 'folder-row';
+      const name = document.createElement('span');
+      name.textContent = f;
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'icon-btn'; x.title = 'Quitar acceso';
+      x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      x.addEventListener('click', () => { state.folderDraft = state.folderDraft.filter((y) => y !== f); renderFolderDraft(); });
+      row.append(name, x);
+      list.appendChild(row);
+    }
+  }
+
+  function addFolderFromInput() {
+    const v = $('folder-input').value.trim().replace(/^"(.*)"$/, '$1');
+    if (!v) return;
+    if (!state.folderDraft.some((f) => f.toLowerCase() === v.toLowerCase())) state.folderDraft.push(v);
+    $('folder-input').value = '';
+    $('settings-error').textContent = '';
+    renderFolderDraft();
+  }
+  $('folder-add').addEventListener('click', addFolderFromInput);
+  $('folder-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFolderFromInput(); } });
+
+  function openSettings(focusFolders) {
     $('system-prompt').value = state.systemPrompt;
+    state.folderDraft = [...state.folders];
+    $('folder-input').value = '';
+    $('settings-error').textContent = '';
+    renderFolderDraft();
     $('settings').classList.remove('hidden');
-    $('system-prompt').focus();
-  });
+    (focusFolders ? $('folder-input') : $('system-prompt')).focus();
+  }
+  $('open-settings').addEventListener('click', () => openSettings(false));
+  $('folders-chip').addEventListener('click', () => openSettings(true));
   $('settings-cancel').addEventListener('click', () => $('settings').classList.add('hidden'));
   $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('settings').classList.add('hidden'); });
-  $('settings-save').addEventListener('click', () => {
+  $('settings-save').addEventListener('click', async () => {
+    if ($('folder-input').value.trim()) addFolderFromInput();
+    const btn = $('settings-save');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/bridge/folders', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+        body: JSON.stringify({ folders: state.folderDraft }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'No se pudieron guardar las carpetas.');
+      state.folders = data.folders;
+      renderFolderChip();
+    } catch (err) {
+      $('settings-error').textContent = err.message;
+      btn.disabled = false;
+      return;
+    }
+    btn.disabled = false;
     state.systemPrompt = $('system-prompt').value;
     localStorage.setItem(SYSTEM_KEY, state.systemPrompt);
     $('settings').classList.add('hidden');
-    toast(state.systemPrompt.trim() ? 'Instrucciones guardadas: se aplican a todos los chats.' : 'Instrucciones borradas.');
+    toast('Ajustes guardados.');
   });
   $('logout').addEventListener('click', () => logout(false));
 
