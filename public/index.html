@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BridgeAI</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Inicio de sesión -->
+<div id="login" class="screen hidden">
+  <form id="login-form" class="login-card">
+    <div class="brand big"><span class="logo"></span>BridgeAI</div>
+    <p class="muted">Entra con el email y la contraseña de tu panel de FreeLLMAPI. Tus conversaciones son las mismas que en el Playground.</p>
+    <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="login-pass" type="password" autocomplete="current-password" required></label>
+    <div id="login-error" class="error-text"></div>
+    <button type="submit" class="btn primary">Entrar</button>
+  </form>
+</div>
+
+<!-- Aplicación -->
+<div id="app" class="hidden">
+  <aside id="sidebar">
+    <div class="side-top">
+      <div class="brand"><span class="logo"></span>BridgeAI</div>
+      <button id="collapse" class="icon-btn" title="Ocultar lateral" aria-label="Ocultar lateral">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+    </div>
+    <button id="new-chat" class="new-chat">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo chat
+    </button>
+    <input id="search" class="search" type="search" placeholder="Buscar chats">
+    <div class="side-label">Recientes</div>
+    <nav id="conv-list"></nav>
+    <div class="side-bottom">
+      <button id="open-settings" class="side-link">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Instrucciones y ajustes
+      </button>
+      <div id="user-email" class="user-email"></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <button id="expand" class="icon-btn hidden" title="Mostrar lateral" aria-label="Mostrar lateral">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+      <div id="chat-title" class="chat-title"></div>
+    </header>
+
+    <section id="scroller">
+      <div id="empty" class="empty">
+        <div class="greet"><span class="logo lg"></span><h1 id="greeting">¿En qué te ayudo?</h1></div>
+      </div>
+      <div id="messages" class="messages"></div>
+    </section>
+
+    <div id="composer-wrap">
+      <form id="composer">
+        <div id="attachments" class="attachments"></div>
+        <textarea id="input" rows="1" placeholder="Escribe un mensaje…"></textarea>
+        <div class="composer-bar">
+          <button type="button" id="attach" class="icon-btn" title="Adjuntar imagen" aria-label="Adjuntar imagen">
+            <svg viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+          </button>
+          <input id="file" type="file" accept="image/*" multiple hidden>
+          <div class="spacer"></div>
+          <div class="model-picker">
+            <button type="button" id="model-btn" class="model-btn"><span id="model-label">auto</span>
+              <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div id="model-menu" class="model-menu hidden">
+              <input id="model-filter" type="search" placeholder="Buscar modelo">
+              <div id="model-options"></div>
+            </div>
+          </div>
+          <button type="submit" id="send" class="send" title="Enviar" aria-label="Enviar">
+            <svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </form>
+      <div class="disclaimer">Responden modelos gratuitos a través de FreeLLMAPI. Pueden equivocarse.</div>
+    </div>
+    <div id="drop-hint" class="drop-hint hidden">Suelta la imagen para adjuntarla</div>
+  </main>
+</div>
+
+<!-- Ajustes -->
+<div id="settings" class="modal hidden">
+  <div class="modal-card">
+    <h2>Instrucciones fijas</h2>
+    <p class="muted">Se envían al modelo al principio de todos los chats: personalidad, idioma, reglas…</p>
+    <textarea id="system-prompt" rows="9" placeholder="Por ejemplo: Responde siempre en español, de forma clara y concisa."></textarea>
+    <div class="modal-actions">
+      <button id="logout" class="btn ghost">Cerrar sesión</button>
+      <div class="spacer"></div>
+      <button id="settings-cancel" class="btn ghost">Cancelar</button>
+      <button id="settings-save" class="btn primary">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="markdown.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
