@@ -114,6 +114,14 @@
     <p class="muted">Se envían al modelo al principio de todos los chats: personalidad, idioma, reglas…</p>
     <textarea id="system-prompt" rows="6" placeholder="Por ejemplo: Responde siempre en español, de forma clara y concisa."></textarea>
 
+    <h2 class="sec">Internet</h2>
+    <label class="switch-row">
+      <input id="web-enabled" type="checkbox">
+      <span class="switch"></span>
+      <span>Permitir que el modelo busque en internet y lea páginas web</span>
+    </label>
+    <p class="muted">Las búsquedas pasan por los buscadores configurados en FreeLLMAPI (Parallel, Keenable…). Nunca puede abrir direcciones de tu red local.</p>
+
     <h2 class="sec">Carpetas con acceso</h2>
     <p class="muted">BridgeAI puede leer, buscar y, con tu permiso, modificar archivos dentro de estas carpetas y todas sus subcarpetas. Lo que lea se envía al proveedor del modelo que responda: no añadas carpetas con información privada.</p>
     <div id="folder-list" class="folder-list"></div>

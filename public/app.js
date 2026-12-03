@@ -6,6 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const TOKEN_KEY = 'bridgeai.token';
   const SYSTEM_KEY = 'bridgeai.systemPrompt';
+  const WEB_KEY = 'bridgeai.web';
   const MODEL_KEY = 'bridgeai.model';
   const SIDEBAR_KEY = 'bridgeai.sidebarCollapsed';
   const MAX_IMAGE_SIDE = 1600;
@@ -35,6 +36,7 @@
     folders: [],
     folderDraft: [],
     pendingDecision: null,
+    webEnabled: localStorage.getItem('bridgeai.web') !== '0',
   };
 
   // ---------- Utilidades ----------
@@ -84,6 +86,7 @@
         status: s.status,
         args: Object.fromEntries(Object.entries(s.args || {}).map(([k, v]) => [k, typeof v === 'string' && v.length > 300 ? v.slice(0, 300) + '…' : v])),
         summary: s.summary ? s.summary.slice(0, 1500) : undefined,
+        sources: s.sources ? s.sources.slice(0, 10) : undefined,
         error: s.error,
       }));
     });
@@ -596,6 +599,31 @@
     return toContent(m);
   }
 
+  // Búsqueda web a través de FreeLLMAPI (Parallel, Keenable, Tavily…).
+  async function webSearch({ query, max_results = 6, topic }) {
+    if (!query || !String(query).trim()) throw new Error('Falta la consulta.');
+    const body = { query: String(query).trim().slice(0, 400), max_results: Math.max(1, Math.min(Number(max_results) || 6, 10)) };
+    if (topic === 'news') body.topic = 'news';
+    const res = await fetch('/v1/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.error?.message || 'Error ' + res.status;
+      throw new Error(/no search engine/i.test(msg)
+        ? 'No hay ningún buscador listo en FreeLLMAPI. Añade Parallel o Keenable (no necesitan clave) en la página Keys del panel.'
+        : msg.replace(/^search error:\s*/i, 'Error de búsqueda: '));
+    }
+    return {
+      query: data.query,
+      engine: data.engine || data.provider,
+      ...(data.answer ? { answer: data.answer } : {}),
+      results: (data.results || []).map((r) => ({ title: r.title, url: r.url, content: String(r.content || '').slice(0, 1500) })),
+    };
+  }
+
   async function bridgeTool(name, args, mode) {
     const res = await fetch('/bridge/tool', {
       method: 'POST',
@@ -734,7 +762,8 @@
     paintNow();
 
     try {
-      if (!BridgeTools.DEFS.some((d) => d.function.name === name)) throw new Error('Herramienta desconocida: ' + name);
+      if (!BridgeTools.ALL_NAMES.has(name)) throw new Error('Herramienta desconocida: ' + name);
+      if (BridgeTools.WEB_NAMES.has(name) && !state.webEnabled) throw new Error('La búsqueda en internet está desactivada en Ajustes.');
       if (BridgeTools.MUTATING.has(name)) {
         step.preview = await bridgeTool(name, args, 'preview');
         step.status = 'pending';
@@ -753,7 +782,8 @@
         step.status = 'running';
         paintNow();
       }
-      const result = await bridgeTool(name, args, 'run');
+      const result = name === 'web_search' ? await webSearch(args) : await bridgeTool(name, args, 'run');
+      if (name === 'web_search') step.sources = (result.results || []).map((r) => ({ title: r.title, url: r.url }));
       step.status = 'ok';
       step.summary = BridgeTools.summarize(name, result);
       paintNow();
@@ -778,12 +808,12 @@
     const index = state.messages.length - 1;
     setBusy(true);
 
-    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders)].filter(Boolean).join('\n\n');
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled)].filter(Boolean).join('\n\n');
     const convo = [
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
     ];
-    const useTools = state.folders.length > 0;
+    const toolDefs = BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled });
 
     const controller = new AbortController();
     state.controller = controller;
@@ -799,7 +829,7 @@
     try {
       for (let round = 0; ; round++) {
         const body = { messages: convo, stream: true };
-        if (useTools) { body.tools = BridgeTools.DEFS; body.tool_choice = 'auto'; }
+        if (toolDefs.length) { body.tools = toolDefs; body.tool_choice = 'auto'; }
         if (state.model !== 'auto') body.model = state.model;
         const { text, toolCalls } = await streamOnce(body, controller.signal, reply, paint);
         if (!toolCalls.length) break;
@@ -994,6 +1024,7 @@
 
   function openSettings(focusFolders) {
     $('system-prompt').value = state.systemPrompt;
+    $('web-enabled').checked = state.webEnabled;
     state.folderDraft = [...state.folders];
     $('folder-input').value = '';
     $('settings-error').textContent = '';
@@ -1027,6 +1058,8 @@
     btn.disabled = false;
     state.systemPrompt = $('system-prompt').value;
     localStorage.setItem(SYSTEM_KEY, state.systemPrompt);
+    state.webEnabled = $('web-enabled').checked;
+    localStorage.setItem(WEB_KEY, state.webEnabled ? '1' : '0');
     $('settings').classList.add('hidden');
     toast('Ajustes guardados.');
   });

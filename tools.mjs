@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { fetchUrl } from './web.mjs';
 
 const IS_WIN = process.platform === 'win32';
 const MAX_READ_BYTES = 512 * 1024;
@@ -103,9 +104,12 @@ async function readText(p) {
 const MAX_PDF_PAGES = 40;
 let pdfjs = null; // se carga solo la primera vez que hace falta
 
-async function readPdf(p, startPage = 1, maxPages = MAX_PDF_PAGES) {
+async function readPdf(p, startPage, maxPages) {
+  return pdfToText(new Uint8Array(await fs.readFile(p)), startPage, maxPages);
+}
+
+export async function pdfToText(data, startPage = 1, maxPages = MAX_PDF_PAGES) {
   pdfjs ??= await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const data = new Uint8Array(await fs.readFile(p));
   let doc;
   try {
     doc = await pdfjs.getDocument({ data, useSystemFonts: true, isEvalSupported: false, verbosity: 0 }).promise;
@@ -361,6 +365,12 @@ export const TOOLS = {
       return { ok: true, path: pv.path, note: 'Enviado a la Papelera de reciclaje.' };
     },
   },
+};
+
+// Herramientas que no tocan archivos: no necesitan carpetas autorizadas.
+TOOLS.fetch_url = {
+  mutating: false,
+  run: (_store, args) => fetchUrl(args || {}),
 };
 
 export async function runTool(store, name, args, mode) {
