@@ -70,7 +70,7 @@
   // Lo que se guarda en FreeLLMAPI: sin el estado de streaming ni los pasos de
   // herramientas (el Playground no los conoce; se guardan aparte, en local).
   function stored(messages) {
-    return messages.map(({ streaming, steps, ...m }) => m);
+    return messages.map(({ streaming, steps, refcheck, refcheckPending, ...m }) => m);
   }
 
   const STEPS_KEY = 'bridgeai.steps';
@@ -88,14 +88,17 @@
         args: Object.fromEntries(Object.entries(s.args || {}).map(([k, v]) => [k, typeof v === 'string' && v.length > 300 ? v.slice(0, 300) + '…' : v])),
         summary: s.summary ? s.summary.slice(0, 1500) : undefined,
         sources: s.sources ? s.sources.slice(0, 10) : undefined,
+        data: s.data,
         error: s.error,
       }));
     });
     if (Object.keys(mine).length) all[convId] = mine; else delete all[convId];
     try { localStorage.setItem(STEPS_KEY, JSON.stringify(all)); }
     catch { /* almacenamiento lleno: no es crítico */ }
+    window.BridgeAcademic?.saveChecks(convId, messages);
   }
   function restoreSteps(convId, messages) {
+    window.BridgeAcademic?.restoreChecks(convId, messages);
     const mine = readStepsStore()[convId];
     if (!mine) return;
     for (const [i, steps] of Object.entries(mine)) if (messages[i]?.role === 'assistant') messages[i].steps = steps;
@@ -172,6 +175,7 @@
     loadFolders();
     BridgeFeatures.init({ token: () => state.token, toast });
     BridgeUpdate.init({ token: () => state.token, toast });
+    window.BridgeAcademic?.init({ token: () => state.token, toast });
     if (!usageReady) {
       usageReady = true;
       BridgeUsage.init({ token: () => state.token, getCurrent: currentModel });
@@ -494,6 +498,7 @@
     }
     if (body.innerHTML) el.appendChild(body);
     window.BridgeArtifacts?.enhance(el, m, index);
+    window.BridgeAcademic?.decorate(el, m);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
@@ -600,11 +605,12 @@
   // que usaron herramientas se les añade una nota, para que el modelo sepa en
   // turnos posteriores qué archivos tocó.
   function apiContent(m) {
+    const checks = m.role === 'assistant' ? window.BridgeAcademic?.apiNote(m) || '' : '';
     if (m.role === 'assistant' && m.steps?.length) {
       const used = m.steps.map((s) => `${BridgeTools.label(s.name)} ${BridgeTools.describe(s.name, s.args)} (${t(s.status === 'ok' ? 'note.step.done' : s.status === 'denied' ? 'note.step.denied' : 'note.step.error')})`);
-      return m.content + '\n\n' + t('note.toolsUsed', { list: used.join('; ') });
+      return m.content + '\n\n' + t('note.toolsUsed', { list: used.join('; ') }) + checks;
     }
-    return toContent(m);
+    return checks ? m.content + checks : toContent(m);
   }
 
   // Búsqueda web a través de FreeLLMAPI (Parallel, Keenable, Tavily…).
@@ -796,6 +802,8 @@
       if (name === 'web_search') step.sources = (result.results || []).map((r) => ({ title: r.title, url: r.url }));
       step.status = 'ok';
       step.summary = BridgeTools.summarize(name, result);
+      const data = window.BridgeAcademic?.stepData(name, result);
+      if (data) step.data = data;
       paintNow();
       const out = JSON.stringify(result);
       return out.length > MAX_TOOL_RESULT_CHARS ? out.slice(0, MAX_TOOL_RESULT_CHARS) + t('note.truncated') : out;
@@ -818,12 +826,12 @@
     const index = state.messages.length - 1;
     setBusy(true);
 
-    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled), BridgeFeatures.systemNote()].filter(Boolean).join('\n\n');
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled), BridgeFeatures.systemNote(), window.BridgeAcademic?.systemNote(state.webEnabled)].filter(Boolean).join('\n\n');
     const convo = [
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
     ];
-    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled }), ...BridgeFeatures.defs()];
+    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled }), ...BridgeFeatures.defs(), ...(window.BridgeAcademic?.defs(state.webEnabled) || [])];
 
     const controller = new AbortController();
     state.controller = controller;
@@ -883,6 +891,8 @@
       renderAll();
       scrollToBottom();
       await persist();
+      // Comprobación automática de las referencias de la respuesta (no bloquea).
+      window.BridgeAcademic?.afterReply(reply, { index, convId: state.activeId, webEnabled: state.webEnabled });
       if (usageReady) BridgeUsage.refresh(true);
     }
   }
@@ -1042,6 +1052,7 @@
     renderFolderDraft();
     BridgeFeatures.onSettingsOpen();
     BridgeUpdate.onSettingsOpen();
+    window.BridgeAcademic?.onSettingsOpen();
     $('settings').classList.remove('hidden');
     (focusFolders ? $('folder-input') : $('system-prompt')).focus();
   }
