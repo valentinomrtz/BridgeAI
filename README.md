@@ -27,24 +27,29 @@ Casi sin dependencias: Node.js, HTML, CSS y JavaScript sin frameworks, y pdf.js 
 
 ### 1. Instalación (una sola vez)
 
-1. **Node.js 22.** Descarga la versión portátil para Windows (zip x64) desde [nodejs.org](https://nodejs.org/) y descomprímela en `%USERPROFILE%\.node22\`. Debe quedar `%USERPROFILE%\.node22\node-v22.23.5-win-x64\node.exe`. Si usas otra versión u otra carpeta, cambia `$NodeDir` al principio de `launch.ps1`. No uses Node 25 o superior: FreeLLMAPI no lo admite.
-2. **FreeLLMAPI.** Clona [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) en `%USERPROFILE%\freellmapi`, instala sus dependencias y compila el servidor (`npm run build -w server`), siguiendo su README.
-3. **BridgeAI.** Clona o descarga este repositorio en cualquier carpeta.
-4. **Primer arranque.** Ejecuta:
+**Con el instalador (recomendado).** Descarga [el ZIP de BridgeAI](https://github.com/valentinomrtz/BridgeAI/archive/refs/heads/main.zip), descomprímelo y haz doble clic en **`Instalar BridgeAI.cmd`**. También puedes pegar esto en PowerShell, sin descargar nada antes:
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File launch.ps1
-   ```
+```powershell
+iwr https://raw.githubusercontent.com/valentinomrtz/BridgeAI/main/install.ps1 -UseBasicParsing -OutFile $env:TEMP\bridgeai-install.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\bridgeai-install.ps1
+```
 
-   La primera vez instala pdf.js; tarda un poco más.
-5. **Cuenta y claves.** Abre el panel de FreeLLMAPI en `http://localhost:3001`, crea tu cuenta y añade en **Keys** las claves de los proveedores gratuitos que quieras usar (Groq, Gemini, OpenRouter…). Sin al menos un proveedor, no responderá ningún modelo.
-6. **Acceso directo (opcional).** En el escritorio: clic derecho → Nuevo → Acceso directo, y como destino:
+El instalador hace todo esto solo:
 
-   ```
-   powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\ruta\a\BridgeAI\launch.ps1"
-   ```
+1. Descarga **Node.js 22** portátil en `%USERPROFILE%\.node22`, comprobando su suma SHA-256. No instala nada en el sistema.
+2. Deja **BridgeAI** en la carpeta desde la que lo ejecutas o, si usas el comando de PowerShell, en `%USERPROFILE%\BridgeAI`. Instala también sus dependencias.
+3. Descarga **FreeLLMAPI** en `%USERPROFILE%\freellmapi`, instala sus dependencias, compila el servidor y el panel, y crea su `.env` con una clave de cifrado nueva.
+4. Crea los accesos directos **BridgeAI** en el escritorio y en el menú Inicio.
+5. Arranca BridgeAI y abre el panel de FreeLLMAPI (`http://localhost:3001`).
 
-   Como icono puedes usar `bridgeai.ico`.
+Usa git si lo tienes instalado; si no, descarga los ZIP. Se puede ejecutar otra vez sin problema: solo hace lo que falte y nunca borra tus datos.
+
+Después, en el panel de FreeLLMAPI que se abre, crea tu cuenta y añade en **Keys** la clave de al menos un proveedor gratuito (Groq, Gemini, OpenRouter…). Sin ninguno, no responderá ningún modelo.
+
+**A mano.** Si prefieres hacerlo tú:
+
+1. Descomprime Node.js 22 portátil (zip x64 de [nodejs.org](https://nodejs.org/)) en `%USERPROFILE%\.node22\`, de modo que quede `%USERPROFILE%\.node22\node-v22.x.y-win-x64\node.exe`. No uses Node 25 o superior: FreeLLMAPI no lo admite.
+2. Clona [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) en `%USERPROFILE%\freellmapi` y, dentro, ejecuta `npm install` y `npm run build`. Crea su `.env` con `ENCRYPTION_KEY=` (64 caracteres hexadecimales) y `PORT=3001`.
+3. Clona o descarga BridgeAI y ejecuta `powershell -ExecutionPolicy Bypass -File launch.ps1`.
 
 ### 2. Primeros pasos
 
@@ -86,7 +91,7 @@ Casi sin dependencias: Node.js, HTML, CSS y JavaScript sin frameworks, y pdf.js 
 
 | Problema | Solución |
 |---|---|
-| «No encuentro Node 22» | Revisa la ruta de `$NodeDir` en `launch.ps1` |
+| «No encuentro Node 22» | Ejecuta `Instalar BridgeAI.cmd`, o comprueba que hay una carpeta `node-v22.*` en `%USERPROFILE%\.node22` |
 | «FreeLLMAPI no ha arrancado» | Mira `logs/freellmapi.err.log`. Suele faltar compilar el servidor o usar la versión de Node equivocada |
 | No responde ningún modelo, o da error de cuota | Añade o revisa claves en el panel de FreeLLMAPI (Keys) y mira el consumo arriba a la derecha |
 | La sesión caduca | Vuelve a entrar con el email y la contraseña del panel |
@@ -279,8 +284,8 @@ Todo lo que BridgeAI guarda en tu equipo está en `data/`, que no se sube al rep
 ## Requisitos
 
 - Windows con Edge o Chrome (la ventana tipo app usa su modo `--app`).
-- [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) instalado en `%USERPROFILE%\freellmapi`, con el servidor compilado (`npm run build -w server`) y una cuenta creada en su panel.
-- Node.js 22 (FreeLLMAPI no admite Node 25 o superior). `launch.ps1` espera un Node portátil en `%USERPROFILE%\.node22\node-v22.23.5-win-x64`. Si lo tienes en otro sitio, cambia `$NodeDir`.
+- [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) instalado en `%USERPROFILE%\freellmapi`, compilado (`npm run build`: servidor y panel), con su `.env` y una cuenta creada en su panel. El instalador lo deja preparado.
+- Node.js 22 portátil en `%USERPROFILE%\.node22\node-v22.*-win-x64` (FreeLLMAPI no admite Node 25 o superior). `launch.ps1` usa la versión 22 más reciente que encuentre ahí. El instalador lo deja preparado.
 
 ## Uso
 

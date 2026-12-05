@@ -1,10 +1,14 @@
-# Abre BridgeAI: arranca FreeLLMAPI y el servidor del chat si hace falta,
+﻿# Abre BridgeAI: arranca FreeLLMAPI y el servidor del chat si hace falta,
 # y muestra el chat en una ventana propia (modo app de Edge o Chrome).
 $ErrorActionPreference = 'Stop'
 
 $Here      = Split-Path -Parent $PSCommandPath
-$NodeDir   = Join-Path $HOME '.node22\node-v22.23.5-win-x64'
-$Node      = Join-Path $NodeDir 'node.exe'
+# Node 22 portátil: la versión más reciente que haya en %USERPROFILE%\.node22 (la pone install.ps1).
+$NodeRoot  = Join-Path $HOME '.node22'
+$NodeDir   = Get-ChildItem -LiteralPath $NodeRoot -Directory -Filter 'node-v22.*-win-*' -ErrorAction SilentlyContinue |
+    Sort-Object { [Version](($_.Name -replace '^node-v', '') -replace '-win-.*$', '') } -Descending |
+    Select-Object -First 1 -ExpandProperty FullName
+$Node      = if ($NodeDir) { Join-Path $NodeDir 'node.exe' } else { '' }
 $ApiDir    = Join-Path $HOME 'freellmapi\server'
 $LogDir    = Join-Path $Here 'logs'
 $ChatUrl   = 'http://127.0.0.1:3010'
@@ -30,7 +34,7 @@ function Show-Error([string]$Text) {
     exit 1
 }
 
-if (-not (Test-Path $Node)) { Show-Error "No encuentro Node 22 en $NodeDir." }
+if (-not $Node -or -not (Test-Path $Node)) { Show-Error "No encuentro Node 22 en $NodeRoot. Ejecuta el instalador (Instalar BridgeAI.cmd)." }
 
 # 1. FreeLLMAPI (puerto 3001)
 if (-not (Test-Url 'http://127.0.0.1:3001/api/auth/status')) {
