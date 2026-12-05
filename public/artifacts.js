@@ -276,6 +276,8 @@
       if (imgs) out.push(imgs, '');
       if (text) out.push(text, '');
     }
+    const extra = window.BridgeProvenance?.exportAppendix?.(state.messages);
+    if (extra) out.push(extra);
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
   }
 

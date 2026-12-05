@@ -1,0 +1,14 @@
+/* Registro, exportación y declaración de uso de IA (provenance.js). Solo variables del tema. */
+.prov-card { width: min(720px, 100%); }
+.prov-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.prov-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-dim); flex: 1; min-width: 180px; }
+.prov-row select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.prov-uses { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 12px; font-size: 14px; }
+.prov-uses label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.prov-out { width: 100%; min-height: 150px; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.5; outline: none; box-sizing: border-box; }
+.prov-out:focus { border-color: var(--accent); }
+.prov-cite { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+.prov-cite b { font-weight: 500; color: var(--text); }
+.prov-cite div { display: flex; gap: 8px; align-items: flex-start; }
+.prov-cite span { flex: 1; min-width: 0; word-break: break-word; user-select: text; }
+.prov-note { font-size: 12px; color: var(--text-faint); }
