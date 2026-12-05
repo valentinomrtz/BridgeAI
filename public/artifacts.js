@@ -20,7 +20,7 @@
   const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   const toast = (m) => H()?.toast(m);
-  const copy = (t) => navigator.clipboard.writeText(t).then(() => toast(t('common.copied'))).catch(() => toast(t('common.copyFailed')));
+  const copy = (text) => navigator.clipboard.writeText(text).then(() => toast(t('common.copied'))).catch(() => toast(t('common.copyFailed')));
 
   function el(tag, cls, html) {
     const n = document.createElement(tag);
