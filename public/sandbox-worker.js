@@ -6,9 +6,12 @@
 (function () {
   const post = self.postMessage.bind(self);
   const MAX_OUT = 20000;
+  // Idioma de los mensajes (lo envía la ventana principal con el código).
+  let EN = false;
+  const S = (es, en) => (EN ? en : es);
 
   // ---------- Cortar la red y la carga de código externo ----------
-  const blocked = (what) => function () { throw new Error(what + ' no está disponible en el entorno de ejecución (sin red).'); };
+  const blocked = (what) => function () { throw new Error(what + S(' no está disponible en el entorno de ejecución (sin red).', ' is not available in the execution environment (no network).')); };
   const NET = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts', 'Worker', 'SharedWorker', 'BroadcastChannel', 'RTCPeerConnection'];
   const STORAGE = ['indexedDB', 'caches'];
   // Los métodos como fetch viven en el prototipo del ámbito global: hay que
@@ -37,7 +40,7 @@
     if (v === null || typeof v === 'number' || typeof v === 'boolean') return Object.is(v, -0) ? '-0' : String(v);
     if (typeof v === 'bigint') return v + 'n';
     if (typeof v === 'symbol') return v.toString();
-    if (typeof v === 'function') return '[Function ' + (v.name || 'anónima') + ']';
+    if (typeof v === 'function') return '[Function ' + (v.name || S('anónima', 'anonymous')) + ']';
     if (v instanceof Error) return (v.name || 'Error') + ': ' + v.message;
     if (v instanceof Date) return isNaN(v) ? 'Invalid Date' : v.toISOString();
     if (v instanceof RegExp) return String(v);
@@ -49,14 +52,14 @@
       if (Array.isArray(v) || ArrayBuffer.isView(v)) {
         const arr = Array.from(v);
         const items = arr.slice(0, 200).map(inner);
-        if (arr.length > 200) items.push(`… ${arr.length - 200} más`);
+        if (arr.length > 200) items.push(S(`… ${arr.length - 200} más`, `… ${arr.length - 200} more`));
         return '[' + items.join(', ') + ']';
       }
       if (v instanceof Map) return 'Map(' + v.size + ') {' + [...v].slice(0, 100).map(([k, x]) => inner(k) + ' => ' + inner(x)).join(', ') + '}';
       if (v instanceof Set) return 'Set(' + v.size + ') {' + [...v].slice(0, 100).map(inner).join(', ') + '}';
       const keys = Object.keys(v);
       const body = keys.slice(0, 100).map((k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)) + ': ' + inner(v[k]));
-      if (keys.length > 100) body.push(`… ${keys.length - 100} más`);
+      if (keys.length > 100) body.push(S(`… ${keys.length - 100} más`, `… ${keys.length - 100} more`));
       const name = v.constructor && v.constructor !== Object && v.constructor.name ? v.constructor.name + ' ' : '';
       return name + '{' + body.join(', ') + '}';
     } finally {
@@ -78,12 +81,12 @@
     log: (...a) => write('', a),
     info: (...a) => write('', a),
     debug: (...a) => write('', a),
-    warn: (...a) => write('[aviso]', a),
+    warn: (...a) => write(S('[aviso]', '[warning]'), a),
     error: (...a) => write('[error]', a),
     table: (data) => {
       try {
-        const rows = Array.isArray(data) ? data : Object.entries(data || {}).map(([k, v]) => ({ '(índice)': k, ...(v && typeof v === 'object' ? v : { valor: v }) }));
-        const cols = [...new Set(rows.flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : ['valor'])))];
+        const rows = Array.isArray(data) ? data : Object.entries(data || {}).map(([k, v]) => ({ [S('(índice)', '(index)')]: k, ...(v && typeof v === 'object' ? v : { [S('valor', 'value')]: v }) }));
+        const cols = [...new Set(rows.flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [S('valor', 'value')])))];
         write('', [cols.join('\t')]);
         for (const r of rows) write('', [cols.map((c) => fmt(r && typeof r === 'object' ? r[c] : r, 1)).join('\t')]);
       } catch { write('', [data]); }
@@ -100,6 +103,7 @@
 
   self.onmessage = async (e) => {
     const code = String(e.data && e.data.code || '');
+    EN = !!(e.data && e.data.lang === 'en');
     const started = performance.now();
     let fn;
     // Si el código es una sola expresión, se devuelve su valor.
@@ -107,16 +111,16 @@
     catch {
       try { fn = new AsyncFunction('console', code); }
       catch (err) {
-        post({ ok: false, error: 'Error de sintaxis: ' + err.message, output: '', ms: 0 });
+        post({ ok: false, error: S('Error de sintaxis: ', 'Syntax error: ') + err.message, output: '', ms: 0 });
         return;
       }
     }
     try {
       const value = await fn(fakeConsole);
-      post({ ok: true, output: out + (cut ? '\n…(salida recortada)' : ''), result: value === undefined ? undefined : fmt(value, 0).slice(0, MAX_OUT), ms: Math.round(performance.now() - started) });
+      post({ ok: true, output: out + (cut ? S('\n…(salida recortada)', '\n…(output truncated)') : ''), result: value === undefined ? undefined : fmt(value, 0).slice(0, MAX_OUT), ms: Math.round(performance.now() - started) });
     } catch (err) {
-      const msg = err instanceof Error ? (err.name || 'Error') + ': ' + err.message : 'Excepción: ' + fmt(err);
-      post({ ok: false, error: msg, output: out + (cut ? '\n…(salida recortada)' : ''), ms: Math.round(performance.now() - started) });
+      const msg = err instanceof Error ? (err.name || 'Error') + ': ' + err.message : S('Excepción: ', 'Exception: ') + fmt(err);
+      post({ ok: false, error: msg, output: out + (cut ? S('\n…(salida recortada)', '\n…(output truncated)') : ''), ms: Math.round(performance.now() - started) });
     }
   };
 })();

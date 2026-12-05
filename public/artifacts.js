@@ -8,9 +8,9 @@
   const MD_MIN_LINES = 15;
 
   const TYPES = {
-    html: { label: 'Página HTML', ext: 'html', mime: 'text/html' },
-    svg: { label: 'Imagen SVG', ext: 'svg', mime: 'image/svg+xml' },
-    markdown: { label: 'Documento Markdown', ext: 'md', mime: 'text/markdown' },
+    html: { get label() { return t('art.type.html'); }, ext: 'html', mime: 'text/html' },
+    svg: { get label() { return t('art.type.svg'); }, ext: 'svg', mime: 'image/svg+xml' },
+    markdown: { get label() { return t('art.type.markdown'); }, ext: 'md', mime: 'text/markdown' },
   };
   const LANG_TYPE = { html: 'html', htm: 'html', svg: 'svg', markdown: 'markdown', md: 'markdown' };
 
@@ -20,7 +20,7 @@
   const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   const toast = (m) => H()?.toast(m);
-  const copy = (t) => navigator.clipboard.writeText(t).then(() => toast('Copiado')).catch(() => toast('No se pudo copiar'));
+  const copy = (t) => navigator.clipboard.writeText(t).then(() => toast(t('common.copied'))).catch(() => toast(t('common.copyFailed')));
 
   function el(tag, cls, html) {
     const n = document.createElement(tag);
@@ -46,7 +46,7 @@
     } else if ((m = src.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m))) {
       return m[1].replace(/[*_`]/g, '').trim();
     }
-    return { html: 'Página HTML', svg: 'Imagen SVG', markdown: 'Documento' }[type];
+    return t({ html: 'art.type.html', svg: 'art.type.svg', markdown: 'art.untitledDoc' }[type]);
   }
 
   const slug = (s) => (s || 'archivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 50) || 'archivo';
@@ -85,15 +85,16 @@
   function buildPanel() {
     const root = el('aside', 'hidden');
     root.id = 'artifact-panel';
-    root.setAttribute('aria-label', 'Artefacto');
     root.innerHTML =
-      '<div class="ap-resize" title="Arrastra para cambiar el ancho"></div>' +
+      '<div class="ap-resize" data-i18n-title="art.resize"></div>' +
       '<div class="ap-head"><div class="ap-titles"><div class="ap-title"></div><div class="ap-type"></div></div>' +
-      '<div class="ap-tabs" role="tablist"><button type="button" data-tab="preview" class="on">Vista previa</button><button type="button" data-tab="code">Código</button></div>' +
-      '<div class="ap-actions"><button type="button" class="ap-btn" data-act="copy">Copiar</button>' +
-      '<button type="button" class="ap-btn" data-act="download">' + ICON_DOWN + '<span>Descargar</span></button>' +
-      '<button type="button" class="ap-icon" data-act="close" title="Cerrar" aria-label="Cerrar">' + ICON_CLOSE + '</button></div></div>' +
-      '<div class="ap-body"><iframe class="ap-frame" sandbox="allow-scripts" title="Vista previa del artefacto"></iframe><pre class="ap-code hidden"><code></code></pre></div>';
+      '<div class="ap-tabs" role="tablist"><button type="button" data-tab="preview" class="on" data-i18n="art.preview"></button><button type="button" data-tab="code" data-i18n="art.code"></button></div>' +
+      '<div class="ap-actions"><button type="button" class="ap-btn" data-act="copy" data-i18n="common.copy"></button>' +
+      '<button type="button" class="ap-btn" data-act="download">' + ICON_DOWN + '<span data-i18n="art.download"></span></button>' +
+      '<button type="button" class="ap-icon" data-act="close" data-i18n-title="common.close" data-i18n-aria-label="common.close">' + ICON_CLOSE + '</button></div></div>' +
+      '<div class="ap-body"><iframe class="ap-frame" sandbox="allow-scripts" data-i18n-title="art.frameTitle"></iframe><pre class="ap-code hidden"><code></code></pre></div>';
+    root.dataset.i18nAriaLabel = 'art.label';
+    BridgeI18n.apply(root);
     $('app').appendChild(root);
     panel.root = root;
 
@@ -110,8 +111,8 @@
       if (b.dataset.act === 'close') closePanel();
       else if (b.dataset.act === 'copy') copy(panel.src);
       else if (b.dataset.act === 'download') {
-        const t = TYPES[panel.type];
-        download(slug(root.querySelector('.ap-title').textContent) + '.' + t.ext, panel.src, t.mime);
+        const ty = TYPES[panel.type];
+        download(slug(root.querySelector('.ap-title').textContent) + '.' + ty.ext, panel.src, ty.mime);
       }
     });
 
@@ -201,9 +202,10 @@
       const lines = src ? src.split('\n').length : 0;
       const card = el('div', 'artifact-card');
       card.dataset.key = key;
-      card.innerHTML = '<div class="ac-icon">' + ICON_DOC + '</div><div class="ac-text"><div class="ac-title"></div><div class="ac-sub"></div></div><button type="button" class="ac-open">Abrir</button>';
+      card.innerHTML = '<div class="ac-icon">' + ICON_DOC + '</div><div class="ac-text"><div class="ac-title"></div><div class="ac-sub"></div></div><button type="button" class="ac-open"></button>';
+      card.querySelector('.ac-open').textContent = t('art.open');
       card.querySelector('.ac-title').textContent = guessTitle(type, src);
-      card.querySelector('.ac-sub').textContent = TYPES[type].label + ' · ' + (generating ? 'generando…' : lines + (lines === 1 ? ' línea' : ' líneas'));
+      card.querySelector('.ac-sub').textContent = TYPES[type].label + ' · ' + (generating ? t('art.generating') : t(lines === 1 ? 'art.line' : 'art.lines', { n: lines }));
       card.addEventListener('click', () => openPanel(key, type, card._src));
       card._src = src;
       pre.replaceWith(card);
@@ -216,7 +218,7 @@
   function userActions(msgEl, m, index) {
     const meta = el('div', 'meta user-meta');
     const b = el('button', 'act edit-btn', ICON_EDIT);
-    b.title = 'Editar'; b.setAttribute('aria-label', 'Editar');
+    b.title = t('common.edit'); b.setAttribute('aria-label', t('common.edit'));
     b.addEventListener('click', () => startEdit(msgEl, m, index));
     meta.appendChild(b);
     msgEl.appendChild(meta);
@@ -224,7 +226,7 @@
 
   function startEdit(msgEl, m, index) {
     const h = H();
-    if (h.state.busy) { toast('Espera a que termine la respuesta o detenla.'); return; }
+    if (h.state.busy) { toast(t('art.waitBusy')); return; }
     if (msgEl.querySelector('.edit-box')) return;
     const bubble = msgEl.querySelector('.bubble');
     const box = el('div', 'edit-box');
@@ -232,8 +234,8 @@
     ta.value = m.content || '';
     ta.rows = 3;
     const row = el('div', 'edit-actions');
-    const cancel = el('button', 'btn ghost', 'Cancelar'); cancel.type = 'button';
-    const ok = el('button', 'btn primary', 'Enviar'); ok.type = 'button';
+    const cancel = el('button', 'btn ghost', t('common.cancel')); cancel.type = 'button';
+    const ok = el('button', 'btn primary', t('composer.send')); ok.type = 'button';
     row.append(cancel, ok);
     box.append(ta, row);
     if (bubble) bubble.replaceWith(box); else msgEl.insertBefore(box, msgEl.querySelector('.meta'));
@@ -263,14 +265,14 @@
   // ---------- Exportar chat ----------
   function toMarkdown() {
     const { state } = H();
-    const title = state.title || 'Chat sin título';
-    const out = ['# ' + title, '', '_Exportado el ' + new Date().toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }) + '_', ''];
+    const title = state.title || t('chat.untitled');
+    const out = ['# ' + title, '', t('export.exportedOn', { date: new Date().toLocaleString(BridgeI18n.locale, { dateStyle: 'long', timeStyle: 'short' }) }), ''];
     for (const m of state.messages) {
       if ((m.role !== 'user' && m.role !== 'assistant') || m.isError) continue;
       const text = (m.content || '').trim();
-      const imgs = m.images?.length ? m.images.map(() => '_[imagen adjunta]_').join(' ') : '';
+      const imgs = m.images?.length ? m.images.map(() => t('export.image')).join(' ') : '';
       if (!text && !imgs) continue;
-      out.push('## ' + (m.role === 'user' ? 'Tú' : 'Asistente'), '');
+      out.push('## ' + t(m.role === 'user' ? 'export.you' : 'export.assistant'), '');
       if (imgs) out.push(imgs, '');
       if (text) out.push(text, '');
     }
@@ -283,8 +285,9 @@
     const wrap = el('div', 'export-wrap');
     wrap.id = 'export-wrap';
     wrap.innerHTML =
-      '<button type="button" id="export-btn" class="icon-btn" title="Exportar chat" aria-label="Exportar chat" aria-haspopup="true">' + ICON_DOWN + '</button>' +
-      '<div id="export-menu" class="export-menu hidden"><button type="button" data-exp="file">Exportar a Markdown (.md)</button><button type="button" data-exp="copy">Copiar como Markdown</button></div>';
+      '<button type="button" id="export-btn" class="icon-btn" data-i18n-title="export.title" data-i18n-aria-label="export.title" aria-haspopup="true">' + ICON_DOWN + '</button>' +
+      '<div id="export-menu" class="export-menu hidden"><button type="button" data-exp="file" data-i18n="export.file"></button><button type="button" data-exp="copy" data-i18n="export.copy"></button></div>';
+    BridgeI18n.apply(wrap);
     title.after(wrap);
     const menu = wrap.querySelector('#export-menu');
     wrap.querySelector('#export-btn').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('hidden'); });
@@ -301,6 +304,14 @@
       }
     });
   }
+
+  // El panel se retraduce solo (data-i18n); falta lo que se pinta con JS.
+  document.addEventListener('bridgeai:lang', () => {
+    if (!panel.root) return;
+    const r = panel.root;
+    r.querySelector('.ap-title').textContent = guessTitle(panel.type, panel.src);
+    r.querySelector('.ap-type').textContent = TYPES[panel.type].label;
+  });
 
   buildExport();
   window.BridgeArtifacts = { enhance, userActions, openPanel, closePanel, toMarkdown, _classify: classify };

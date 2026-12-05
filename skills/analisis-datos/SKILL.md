@@ -1,6 +1,8 @@
 ---
 name: "Análisis de datos"
 description: "Analizar datos en CSV, tablas u hojas de cálculo: limpiar, calcular estadísticas, encontrar tendencias y presentar conclusiones con cifras exactas."
+name_en: "Data analysis"
+description_en: "Analyze data in CSV, tables or spreadsheets: clean it, compute statistics, find trends and present conclusions with exact figures."
 ---
 
 # Análisis de datos

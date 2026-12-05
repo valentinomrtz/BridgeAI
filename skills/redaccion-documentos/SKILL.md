@@ -1,6 +1,8 @@
 ---
 name: "Redacción de documentos"
 description: "Redactar o mejorar informes, emails, cartas, actas, propuestas y otros textos profesionales con buena estructura y tono adecuado."
+name_en: "Document writing"
+description_en: "Write or improve reports, emails, letters, minutes, proposals and other professional texts with good structure and the right tone."
 ---
 
 # Redacción de documentos

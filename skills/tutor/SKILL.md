@@ -1,6 +1,8 @@
 ---
 name: "Tutor y explicaciones paso a paso"
 description: "Enseñar o explicar un concepto, resolver ejercicios paso a paso y comprobar la comprensión, adaptándose al nivel del usuario."
+name_en: "Tutor and step-by-step explanations"
+description_en: "Teach or explain a concept, solve exercises step by step and check understanding, adapting to the user's level."
 ---
 
 # Tutor y explicaciones paso a paso

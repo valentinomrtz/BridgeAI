@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { ToolError } from './tools.mjs';
+import { L, getLang } from './lang.mjs';
 
 const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 const MAX_NAME = 60;
@@ -50,7 +51,10 @@ export function parseSkill(text) {
     }
     body = src.slice(m[0].length);
   }
-  return { name: oneLine(meta.name, MAX_NAME), description: oneLine(meta.description, MAX_DESC), instructions: body.trim() };
+  return {
+    name: oneLine(meta.name, MAX_NAME), description: oneLine(meta.description, MAX_DESC), instructions: body.trim(),
+    nameEn: oneLine(meta.name_en, MAX_NAME), descriptionEn: oneLine(meta.description_en, MAX_DESC),
+  };
 }
 
 function serializeSkill({ name, description, instructions }) {
@@ -80,9 +84,9 @@ export function createFeatures({ builtinDir, dataDir }) {
 
   // Ruta del SKILL.md de una habilidad, comprobando que no se sale de su carpeta.
   function skillFile(base, id) {
-    if (!validId(id)) throw new ToolError('Identificador de habilidad no válido.');
+    if (!validId(id)) throw new ToolError(L('Identificador de habilidad no válido.', 'Invalid skill identifier.'));
     const file = path.join(base, id, 'SKILL.md');
-    if (path.relative(base, file) !== path.join(id, 'SKILL.md')) throw new ToolError('Identificador de habilidad no válido.');
+    if (path.relative(base, file) !== path.join(id, 'SKILL.md')) throw new ToolError(L('Identificador de habilidad no válido.', 'Invalid skill identifier.'));
     return file;
   }
 
@@ -93,8 +97,16 @@ export function createFeatures({ builtinDir, dataDir }) {
     for (const e of entries) {
       if (!e.isDirectory() || !validId(e.name)) continue;
       try {
-        const s = parseSkill(await fs.readFile(skillFile(base, e.name), 'utf8'));
-        out.push({ id: e.name, name: s.name || e.name, description: s.description, instructions: s.instructions, builtin });
+        const file = skillFile(base, e.name);
+        const s = parseSkill(await fs.readFile(file, 'utf8'));
+        let { name, description, instructions } = s;
+        // Habilidades incluidas: nombre, descripción (name_en / description_en) e instrucciones (SKILL.en.md) en inglés.
+        if (builtin && getLang() === 'en') {
+          name = s.nameEn || name;
+          description = s.descriptionEn || description;
+          try { instructions = parseSkill(await fs.readFile(path.join(path.dirname(file), 'SKILL.en.md'), 'utf8')).instructions || instructions; } catch { /* sin versión en inglés */ }
+        }
+        out.push({ id: e.name, name: name || e.name, description, instructions, builtin });
       } catch { /* carpeta sin SKILL.md */ }
     }
     return out;
@@ -104,7 +116,7 @@ export function createFeatures({ builtinDir, dataDir }) {
     const builtin = await readDir(builtinDir, true);
     const ids = new Set(builtin.map((s) => s.id));
     const custom = (await readDir(customDir, false)).filter((s) => !ids.has(s.id));
-    const list = [...builtin.sort((a, b) => a.name.localeCompare(b.name, 'es')), ...custom.sort((a, b) => a.name.localeCompare(b.name, 'es'))];
+    const list = [...builtin.sort((a, b) => a.name.localeCompare(b.name, getLang())), ...custom.sort((a, b) => a.name.localeCompare(b.name, getLang()))];
     return list.map((s) => ({ ...s, enabled: !skillState.disabled.includes(s.id) }));
   }
 
@@ -113,9 +125,9 @@ export function createFeatures({ builtinDir, dataDir }) {
   }
 
   async function getSkill(id) {
-    if (!validId(id)) throw new ToolError('Identificador de habilidad no válido.');
+    if (!validId(id)) throw new ToolError(L('Identificador de habilidad no válido.', 'Invalid skill identifier.'));
     const s = (await allSkills()).find((x) => x.id === id);
-    if (!s) throw new ToolError(`No existe la habilidad "${id}".`);
+    if (!s) throw new ToolError(L(`No existe la habilidad "${id}".`, `The skill "${id}" does not exist.`));
     return s;
   }
 
@@ -123,10 +135,10 @@ export function createFeatures({ builtinDir, dataDir }) {
     const name = oneLine(input?.name, MAX_NAME);
     const description = oneLine(input?.description, MAX_DESC);
     const instructions = String(input?.instructions ?? '').replace(/\r\n/g, '\n').trim();
-    if (!name) throw new ToolError('Falta el nombre de la habilidad.');
-    if (!description) throw new ToolError('Falta la descripción: el modelo la usa para decidir cuándo cargar la habilidad.');
-    if (!instructions) throw new ToolError('Faltan las instrucciones.');
-    if (instructions.length > MAX_INSTRUCTIONS) throw new ToolError(`Las instrucciones no pueden pasar de ${MAX_INSTRUCTIONS} caracteres.`);
+    if (!name) throw new ToolError(L('Falta el nombre de la habilidad.', 'The skill name is missing.'));
+    if (!description) throw new ToolError(L('Falta la descripción: el modelo la usa para decidir cuándo cargar la habilidad.', 'The description is missing: the model uses it to decide when to load the skill.'));
+    if (!instructions) throw new ToolError(L('Faltan las instrucciones.', 'The instructions are missing.'));
+    if (instructions.length > MAX_INSTRUCTIONS) throw new ToolError(L(`Las instrucciones no pueden pasar de ${MAX_INSTRUCTIONS} caracteres.`, `The instructions cannot exceed ${MAX_INSTRUCTIONS} characters.`));
     return { name, description, instructions };
   }
 
@@ -144,21 +156,21 @@ export function createFeatures({ builtinDir, dataDir }) {
 
   async function updateSkill(id, input) {
     const s = await getSkill(id);
-    if (s.builtin) throw new ToolError('Las habilidades incluidas no se pueden editar. Crea una propia a partir de ella.');
+    if (s.builtin) throw new ToolError(L('Las habilidades incluidas no se pueden editar. Crea una propia a partir de ella.', 'Built-in skills cannot be edited. Create your own from it.'));
     writeAtomic(skillFile(customDir, id), serializeSkill(cleanSkill(input)));
     return getSkill(id);
   }
 
   async function deleteSkill(id) {
     const s = await getSkill(id);
-    if (s.builtin) throw new ToolError('Las habilidades incluidas no se pueden borrar; puedes desactivarlas.');
+    if (s.builtin) throw new ToolError(L('Las habilidades incluidas no se pueden borrar; puedes desactivarlas.', 'Built-in skills cannot be deleted; you can turn them off.'));
     const file = skillFile(customDir, id);
     await fs.rm(path.dirname(file), { recursive: true, force: true });
     setEnabled(id, true); // limpiar el estado
   }
 
   function setEnabled(id, enabled) {
-    if (!validId(id)) throw new ToolError('Identificador de habilidad no válido.');
+    if (!validId(id)) throw new ToolError(L('Identificador de habilidad no válido.', 'Invalid skill identifier.'));
     skillState.disabled = skillState.disabled.filter((x) => x !== id);
     if (!enabled) skillState.disabled.push(id);
     writeAtomic(stateFile, JSON.stringify(skillState, null, 2));
@@ -171,14 +183,14 @@ export function createFeatures({ builtinDir, dataDir }) {
   const memView = () => ({ enabled: mem.enabled, memories: mem.items.map((m) => ({ ...m })) });
 
   function addMemory(text) {
-    if (!mem.enabled) throw new ToolError('La memoria está desactivada en Ajustes.');
+    if (!mem.enabled) throw new ToolError(L('La memoria está desactivada en Ajustes.', 'Memory is turned off in Settings.'));
     const t = oneLine(text, MAX_MEMORY_TEXT + 1);
-    if (!t) throw new ToolError('Falta el texto del recuerdo.');
-    if (t.length > MAX_MEMORY_TEXT) throw new ToolError(`Un recuerdo no puede pasar de ${MAX_MEMORY_TEXT} caracteres; resúmelo.`);
-    if (SECRET_RE.test(t)) throw new ToolError('Eso parece una contraseña, clave o dato secreto: no se guarda en la memoria.');
+    if (!t) throw new ToolError(L('Falta el texto del recuerdo.', 'The memory text is missing.'));
+    if (t.length > MAX_MEMORY_TEXT) throw new ToolError(L(`Un recuerdo no puede pasar de ${MAX_MEMORY_TEXT} caracteres; resúmelo.`, `A memory cannot exceed ${MAX_MEMORY_TEXT} characters; summarize it.`));
+    if (SECRET_RE.test(t)) throw new ToolError(L('Eso parece una contraseña, clave o dato secreto: no se guarda en la memoria.', 'That looks like a password, key or secret: it is not saved to memory.'));
     const dup = mem.items.find((m) => m.text.toLowerCase() === t.toLowerCase());
     if (dup) return { ...dup, duplicate: true };
-    if (mem.items.length >= MAX_MEMORY_ITEMS) throw new ToolError(`La memoria está llena (${MAX_MEMORY_ITEMS} recuerdos). Borra alguno antes.`);
+    if (mem.items.length >= MAX_MEMORY_ITEMS) throw new ToolError(L(`La memoria está llena (${MAX_MEMORY_ITEMS} recuerdos). Borra alguno antes.`, `Memory is full (${MAX_MEMORY_ITEMS} memories). Delete some first.`));
     const item = { id: 'm' + randomBytes(3).toString('hex'), text: t, created: new Date().toISOString() };
     mem.items.push(item);
     saveMem();
@@ -187,7 +199,7 @@ export function createFeatures({ builtinDir, dataDir }) {
 
   function removeMemory(id) {
     const i = mem.items.findIndex((m) => m.id === id);
-    if (i === -1) throw new ToolError(`No hay ningún recuerdo con id "${id}".`);
+    if (i === -1) throw new ToolError(L(`No hay ningún recuerdo con id "${id}".`, `There is no memory with id "${id}".`));
     const [gone] = mem.items.splice(i, 1);
     saveMem();
     return gone;
@@ -204,8 +216,8 @@ export function createFeatures({ builtinDir, dataDir }) {
         const raw = String(args?.id ?? args?.name ?? '').trim();
         const all = await allSkills();
         const s = all.find((x) => x.id === raw) || all.find((x) => x.name.toLowerCase() === raw.toLowerCase()) || all.find((x) => x.id === slugify(raw));
-        if (!s) throw new ToolError(`No existe la habilidad "${raw}". Disponibles: ${all.filter((x) => x.enabled).map((x) => x.id).join(', ') || 'ninguna'}.`);
-        if (!s.enabled) throw new ToolError(`La habilidad "${s.id}" está desactivada.`);
+        if (!s) throw new ToolError(L(`No existe la habilidad "${raw}". Disponibles: ${all.filter((x) => x.enabled).map((x) => x.id).join(', ') || 'ninguna'}.`, `The skill "${raw}" does not exist. Available: ${all.filter((x) => x.enabled).map((x) => x.id).join(', ') || 'none'}.`));
+        if (!s.enabled) throw new ToolError(L(`La habilidad "${s.id}" está desactivada.`, `The skill "${s.id}" is turned off.`));
         return { id: s.id, name: s.name, instructions: s.instructions };
       },
     },
@@ -213,17 +225,17 @@ export function createFeatures({ builtinDir, dataDir }) {
       mutating: false,
       async run(_store, args) {
         const action = String(args?.action || 'view');
-        if (!mem.enabled) throw new ToolError('La memoria está desactivada en Ajustes.');
+        if (!mem.enabled) throw new ToolError(L('La memoria está desactivada en Ajustes.', 'Memory is turned off in Settings.'));
         if (action === 'view') return { memories: mem.items.map(({ id, text }) => ({ id, text })) };
         if (action === 'add') {
           const item = addMemory(args?.content ?? args?.text);
-          return { ok: true, action, ...(item.duplicate ? { note: 'Ya estaba guardado.' } : {}), memory: { id: item.id, text: item.text } };
+          return { ok: true, action, ...(item.duplicate ? { note: L('Ya estaba guardado.', 'It was already saved.') } : {}), memory: { id: item.id, text: item.text } };
         }
         if (action === 'remove') {
           const gone = removeMemory(String(args?.id || '').trim());
           return { ok: true, action, removed: { id: gone.id, text: gone.text } };
         }
-        throw new ToolError('Acción no válida: usa view, add o remove.');
+        throw new ToolError(L('Acción no válida: usa view, add o remove.', 'Invalid action: use view, add or remove.'));
       },
     },
   };
@@ -246,8 +258,8 @@ export async function handleFeatures(features, req, readBody, send) {
   const sk = url.match(/^\/bridge\/skills\/([^/]+)(\/enabled)?$/);
   if (sk) {
     let id;
-    try { id = decodeURIComponent(sk[1]); } catch { throw new ToolError('Identificador de habilidad no válido.'); }
-    if (!validId(id)) throw new ToolError('Identificador de habilidad no válido.');
+    try { id = decodeURIComponent(sk[1]); } catch { throw new ToolError(L('Identificador de habilidad no válido.', 'Invalid skill identifier.')); }
+    if (!validId(id)) throw new ToolError(L('Identificador de habilidad no válido.', 'Invalid skill identifier.'));
     if (sk[2]) {
       if (m !== 'PUT') return undefined;
       const body = await readBody(req);

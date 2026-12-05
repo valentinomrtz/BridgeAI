@@ -12,13 +12,13 @@
   const CODE_TIMEOUT_MS = 10_000;
   const MEMORY_NOTE_CHARS = 4000;
 
-  const STYLES = [
-    { id: 'normal', name: 'Normal', desc: 'Respuestas equilibradas, como siempre', prompt: '' },
-    { id: 'conciso', name: 'Conciso', desc: 'Más corto y directo', prompt: 'Estilo de respuesta: conciso. Ve directo al grano: respuestas breves, sin introducciones, repeticiones ni frases de cortesía. Usa listas solo si ahorran espacio. Si el tema es amplio, da lo esencial y ofrece ampliar en una línea.' },
-    { id: 'explicativo', name: 'Explicativo', desc: 'Paso a paso, con contexto y ejemplos', prompt: 'Estilo de respuesta: explicativo. Explica como un buen profesor: razona paso a paso, da el contexto y el porqué de las cosas, define los términos técnicos la primera vez, usa ejemplos y analogías, y termina con un breve resumen.' },
-    { id: 'formal', name: 'Formal', desc: 'Registro profesional y cuidado', prompt: 'Estilo de respuesta: formal. Usa un registro profesional y cuidado: trato de usted, frases completas y bien construidas, vocabulario preciso, sin coloquialismos, emojis ni humor.' },
-    { id: 'personalizado', name: 'Personalizado', desc: 'Tus propias indicaciones de estilo', prompt: '' },
-  ];
+  // Los nombres, descripciones y textos de cada estilo están en el diccionario (style.<id>.*).
+  const STYLES = ['normal', 'conciso', 'explicativo', 'formal', 'personalizado'].map((id) => ({
+    id,
+    get name() { return t('style.' + id + '.name'); },
+    get desc() { return t('style.' + id + '.desc'); },
+    get prompt() { return BridgeI18n.has('style.' + id + '.prompt') ? t('style.' + id + '.prompt') : ''; },
+  }));
 
   const ctx = { token: () => null, toast: () => {} };
   const cache = { skills: [], memory: { enabled: true, memories: [] } };
@@ -39,11 +39,11 @@
   async function call(path, method = 'GET', body) {
     const res = await fetch(path, {
       method,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ctx.token() },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ctx.token(), 'X-BridgeAI-Lang': BridgeI18n.lang },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Error ' + res.status);
+    if (!res.ok) throw new Error(data.error || t('err.http', { n: res.status }));
     return data;
   }
 
@@ -68,20 +68,20 @@
     const out = [];
     const skills = enabledSkills();
     if (skills.length) {
-      out.push(fn('use_skill', 'Carga las instrucciones completas de una habilidad (guía especializada para un tipo de tarea). Úsala antes de empezar una tarea que encaje con alguna de las habilidades de la lista del sistema.', {
-        id: { type: 'string', enum: skills.map((s) => s.id), description: 'Identificador de la habilidad.' },
+      out.push(fn('use_skill', t('tool.use_skill'), {
+        id: { type: 'string', enum: skills.map((s) => s.id), description: t('arg.use_skill.id') },
       }, ['id']));
     }
     if (cache.memory.enabled) {
-      out.push(fn('memory', 'Memoria persistente sobre el usuario, compartida entre conversaciones. "view" lista los recuerdos con su id; "add" guarda un dato duradero (preferencias, datos personales no sensibles, proyectos); "remove" borra uno por id. Nunca guardes contraseñas, claves ni datos sensibles.', {
-        action: { type: 'string', enum: ['view', 'add', 'remove'], description: 'Qué hacer.' },
-        content: { type: 'string', description: 'Para "add": el recuerdo, una frase breve en tercera persona (por ejemplo "Prefiere las respuestas en tablas").' },
-        id: { type: 'string', description: 'Para "remove": id del recuerdo (por ejemplo "m1a2b3c").' },
+      out.push(fn('memory', t('tool.memory'), {
+        action: { type: 'string', enum: ['view', 'add', 'remove'], description: t('arg.memory.action') },
+        content: { type: 'string', description: t('arg.memory.content') },
+        id: { type: 'string', description: t('arg.memory.id') },
       }, ['action']));
     }
     if (codeEnabled) {
-      out.push(fn('run_javascript', 'Ejecuta JavaScript en un entorno aislado (sin internet, sin DOM y sin acceso a archivos; máximo 10 segundos). Úsala para cálculos exactos, análisis de datos, estadísticas, fechas, conversiones o para comprobar código. Escribe los resultados con console.log o devuelve un valor con return; incluye en el código los datos que necesites. Admite await.', {
-        code: { type: 'string', description: 'Código JavaScript que se ejecutará.' },
+      out.push(fn('run_javascript', t('tool.run_javascript'), {
+        code: { type: 'string', description: t('arg.run_javascript.code') },
       }, ['code']));
     }
     return out;
@@ -94,19 +94,19 @@
     let size = 0;
     for (let i = 0; i < items.length; i++) {
       const line = `- [${items[i].id}] ${items[i].text}`;
-      if (size + line.length > MEMORY_NOTE_CHARS) { lines.push(`- (… y ${items.length - i} recuerdos más; usa memory con action "view" para verlos)`); break; }
+      if (size + line.length > MEMORY_NOTE_CHARS) { lines.push(t('note.mem.more', { n: items.length - i })); break; }
       lines.push(line);
       size += line.length + 1;
     }
     return [
-      'Memoria: con la herramienta memory recuerdas datos del usuario entre conversaciones.',
-      items.length ? 'Lo que sabes del usuario por conversaciones anteriores:\n' + lines.join('\n') : 'Todavía no tienes nada guardado sobre el usuario.',
-      'Reglas de la memoria:',
-      '- Usa estos recuerdos con naturalidad cuando vengan al caso; no los enumeres sin motivo.',
-      '- Guarda (action "add") solo datos duraderos y útiles para futuras conversaciones: preferencias, nombre, idioma, profesión, proyectos, forma de trabajar, o lo que el usuario te pida recordar. Una frase breve en tercera persona por recuerdo.',
-      '- Nunca guardes contraseñas, claves, tokens, datos bancarios, de salud u otros datos sensibles, ni detalles pasajeros de esta conversación.',
-      '- Si el usuario pide olvidar algo, bórralo con action "remove" y su id. Si un dato cambia, borra el antiguo y guarda el nuevo. No dupliques recuerdos.',
-      '- Si te pregunta qué recuerdas de él, díselo.',
+      t('note.mem.intro'),
+      items.length ? t('note.mem.known') + '\n' + lines.join('\n') : t('note.mem.empty'),
+      t('note.mem.rules'),
+      t('note.mem.r1'),
+      t('note.mem.r2'),
+      t('note.mem.r3'),
+      t('note.mem.r4'),
+      t('note.mem.r5'),
     ].join('\n');
   }
 
@@ -114,21 +114,21 @@
     const skills = enabledSkills();
     if (!skills.length) return '';
     return [
-      'Habilidades: tienes guías especializadas que puedes cargar con la herramienta use_skill. Solo ves aquí su nombre y para qué sirven:',
+      t('note.skills.intro'),
       ...skills.map((s) => `- ${s.id}: ${s.name} — ${s.description}`),
-      'Cuando la petición encaje claramente con una habilidad, llama a use_skill con su id ANTES de responder y sigue sus instrucciones. Carga solo las que hagan falta (normalmente una). Las instrucciones cargadas no se conservan de un mensaje a otro: si en un mensaje posterior vuelves a necesitarlas, cárgalas de nuevo. No hace falta que se lo menciones al usuario.',
+      t('note.skills.outro'),
     ].join('\n');
   }
 
   function codeNote() {
     if (!codeEnabled) return '';
-    return 'Ejecución de código: con run_javascript puedes ejecutar JavaScript aislado (sin internet ni archivos, 10 s como máximo). Úsala para cálculos no triviales, análisis de datos y comprobaciones, en vez de calcular de memoria; no la uses para cosas triviales. El usuario ve el código y la salida.';
+    return t('note.code');
   }
 
   function styleNote() {
     if (styleId === 'personalizado') {
       const custom = (localStorage.getItem(STYLE_CUSTOM_KEY) || '').trim();
-      return custom ? 'Estilo de respuesta indicado por el usuario (aplícalo a todas tus respuestas salvo que pida otra cosa):\n' + custom : '';
+      return custom ? t('note.styleCustom') + '\n' + custom : '';
     }
     return STYLES.find((s) => s.id === styleId)?.prompt || '';
   }
@@ -141,23 +141,23 @@
   // ---------- run_javascript ----------
   function runJavascript(code, signal) {
     return new Promise((resolve, reject) => {
-      if (!String(code || '').trim()) return reject(new Error('Falta el código.'));
+      if (!String(code || '').trim()) return reject(new Error(t('err.noCode')));
       let worker;
       try { worker = new Worker('sandbox-worker.js'); }
-      catch (err) { return reject(new Error('No se pudo crear el entorno de ejecución: ' + err.message)); }
+      catch (err) { return reject(new Error(t('err.sandbox', { msg: err.message }))); }
       let timer = 0;
-      const onAbort = () => finish(reject, new DOMException('Detenido', 'AbortError'));
+      const onAbort = () => finish(reject, new DOMException('Aborted', 'AbortError'));
       function finish(cb, value) {
         clearTimeout(timer);
         worker.terminate();
         signal?.removeEventListener('abort', onAbort);
         cb(value);
       }
-      timer = setTimeout(() => finish(reject, new Error('Tiempo agotado: el código tardó más de 10 segundos y se ha detenido.')), CODE_TIMEOUT_MS);
+      timer = setTimeout(() => finish(reject, new Error(t('err.timeout'))), CODE_TIMEOUT_MS);
       signal?.addEventListener('abort', onAbort, { once: true });
       worker.onmessage = (e) => finish(resolve, e.data || {});
-      worker.onerror = (e) => { e.preventDefault?.(); finish(reject, new Error(e.message || 'Error en el entorno de ejecución.')); };
-      worker.postMessage({ code: String(code) });
+      worker.onerror = (e) => { e.preventDefault?.(); finish(reject, new Error(e.message || t('err.sandboxRun'))); };
+      worker.postMessage({ code: String(code), lang: BridgeI18n.lang });
     });
   }
 
@@ -165,21 +165,21 @@
 
   async function run(name, args, signal) {
     if (name === 'run_javascript') {
-      if (!codeEnabled) throw new Error('La ejecución de código está desactivada en Ajustes.');
+      if (!codeEnabled) throw new Error(t('err.codeOff'));
       const r = await runJavascript(args?.code, signal);
-      if (!r.ok) throw new Error(r.error + (r.output ? '\n\nSalida antes del error:\n' + r.output : ''));
+      if (!r.ok) throw new Error(r.error + (r.output ? '\n\n' + t('err.outputBefore') + '\n' + r.output : ''));
       const res = { output: r.output || '', ms: r.ms };
       if (r.result !== undefined) res.result = r.result;
-      if (!res.output && r.result === undefined) res.note = 'El código no escribió nada. Usa console.log o return para ver resultados.';
+      if (!res.output && r.result === undefined) res.note = t('err.noOutput');
       return res;
     }
     const res = await fetch('/bridge/tool', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ctx.token() },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ctx.token(), 'X-BridgeAI-Lang': BridgeI18n.lang },
       body: JSON.stringify({ name, args, mode: 'run' }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Error ' + res.status);
+    if (!res.ok) throw new Error(data.error || t('err.http', { n: res.status }));
     if (name === 'memory' && args?.action !== 'view') loadMemory();
     return data.result;
   }
@@ -195,7 +195,7 @@
       return s ? s.name : String(a?.id || '');
     }
     if (name === 'memory') {
-      const act = { view: 'consultar', add: 'guardar', remove: 'borrar' }[a?.action] || String(a?.action || '');
+      const act = (['view', 'add', 'remove'].includes(a?.action) ? t('memory.act.' + a.action) : '') || String(a?.action || '');
       const what = a?.action === 'add' ? String(a?.content || a?.text || '') : a?.action === 'remove' ? String(a?.id || '') : '';
       return act + (what ? ': ' + (what.length > 60 ? what.slice(0, 59) + '…' : what) : '');
     }
@@ -208,13 +208,13 @@
       return [r.output && r.output.replace(/\n$/, ''), r.result !== undefined && '→ ' + r.result, r.note, `(${r.ms ?? 0} ms)`].filter(Boolean).join('\n');
     }
     if (name === 'use_skill') {
-      const t = String(r.instructions || '');
-      return `${r.name}\n\n${t.slice(0, 600)}${t.length > 600 ? '\n…' : ''}`;
+      const body = String(r.instructions || '');
+      return `${r.name}\n\n${body.slice(0, 600)}${body.length > 600 ? '\n…' : ''}`;
     }
     if (name === 'memory') {
-      if (r.memories) return r.memories.map((m) => `[${m.id}] ${m.text}`).join('\n') || 'La memoria está vacía.';
-      if (r.memory) return (r.note ? r.note + '\n' : 'Guardado en la memoria:\n') + r.memory.text;
-      if (r.removed) return 'Borrado de la memoria:\n' + r.removed.text;
+      if (r.memories) return r.memories.map((m) => `[${m.id}] ${m.text}`).join('\n') || t('memory.empty');
+      if (r.memory) return (r.note ? r.note + '\n' : t('memory.saved') + '\n') + r.memory.text;
+      if (r.removed) return t('memory.removed') + '\n' + r.removed.text;
     }
     return null;
   }
@@ -223,16 +223,15 @@
   function stepExtra(step) {
     if (step.name !== 'run_javascript' || !step.args?.code || step.status === 'pending') return null;
     const wrap = el('div', 'fx-code-wrap');
-    wrap.appendChild(el('div', 'fx-code-label', 'Código'));
+    wrap.appendChild(el('div', 'fx-code-label', t('fx.code')));
     const code = String(step.args.code);
     wrap.appendChild(el('pre', 'fx-code', code.length > 6000 ? code.slice(0, 6000) + '\n…' : code));
-    if (step.status === 'ok') wrap.appendChild(el('div', 'fx-code-label', 'Salida'));
+    if (step.status === 'ok') wrap.appendChild(el('div', 'fx-code-label', t('fx.output')));
     return wrap;
   }
 
   if (window.BridgeTools) {
     for (const n of NAMES) BridgeTools.ALL_NAMES.add(n);
-    Object.assign(BridgeTools.LABELS, { run_javascript: 'Ejecutar código', use_skill: 'Cargar habilidad', memory: 'Memoria' });
   }
 
   // ---------- Selector de estilo (barra del compositor) ----------
@@ -243,13 +242,14 @@
     if (!btn) return;
     btn.querySelector('span').textContent = styleId === 'normal' ? '' : s.name;
     btn.classList.toggle('on', styleId !== 'normal');
-    btn.title = 'Estilo de respuesta: ' + s.name;
+    btn.title = t('style.title') + ': ' + s.name;
+    btn.setAttribute('aria-label', t('style.title'));
   }
   function closeStyleMenu() { $('style-menu')?.classList.add('hidden'); }
   function renderStyleMenu() {
     const menu = $('style-menu');
     menu.innerHTML = '';
-    menu.appendChild(el('div', 'm-group', 'Estilo de respuesta'));
+    menu.appendChild(el('div', 'm-group', t('style.title')));
     for (const s of STYLES) {
       const b = el('button', 'm-opt' + (s.id === styleId ? ' sel' : ''));
       b.type = 'button';
@@ -268,14 +268,14 @@
       const ta = el('textarea', 'fx-style-custom');
       ta.id = 'style-custom';
       ta.rows = 4;
-      ta.placeholder = 'Describe cómo quieres que responda. Por ejemplo: "Responde como un periodista: titular, entradilla y datos. Tutéame."';
+      ta.placeholder = t('style.customPh');
       ta.value = localStorage.getItem(STYLE_CUSTOM_KEY) || '';
       ta.addEventListener('input', () => localStorage.setItem(STYLE_CUSTOM_KEY, ta.value.slice(0, 4000)));
       menu.appendChild(ta);
     }
   }
   if (picker) {
-    picker.innerHTML = '<button type="button" id="style-btn" class="style-btn" aria-label="Estilo de respuesta">' +
+    picker.innerHTML = '<button type="button" id="style-btn" class="style-btn" aria-label="">' +
       '<svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span></span></button>' +
       '<div id="style-menu" class="model-menu style-menu hidden"></div>';
     $('style-btn').addEventListener('click', () => {
@@ -336,25 +336,26 @@
 
   function buildSettings() {
     const root = $('features-settings');
-    if (!root || root.dataset.built) return;
-    root.dataset.built = '1';
+    if (!root || root.dataset.built === BridgeI18n.lang) return;
+    root.dataset.built = BridgeI18n.lang;
+    root.innerHTML = '';
 
     // Ejecución de código
-    root.appendChild(el('h2', 'sec', 'Ejecución de código'));
-    root.appendChild(switchRow('code-enabled', codeEnabled, 'Permitir que el modelo ejecute JavaScript para cálculos y análisis', (on) => {
+    root.appendChild(el('h2', 'sec', t('fx.codeTitle')));
+    root.appendChild(switchRow('code-enabled', codeEnabled, t('fx.codeToggle'), (on) => {
       codeEnabled = on;
       localStorage.setItem(CODE_KEY, on ? '1' : '0');
     }));
-    root.appendChild(el('p', 'muted', 'Se ejecuta en esta ventana, aislado: sin internet, sin acceso a tus archivos ni a la página, y se detiene a los 10 segundos. Verás siempre el código y su salida.'));
+    root.appendChild(el('p', 'muted', t('fx.codeHint')));
 
     // Memoria
-    root.appendChild(el('h2', 'sec', 'Memoria'));
-    root.appendChild(switchRow('memory-enabled', cache.memory.enabled, 'Recordar preferencias y datos entre conversaciones', async (on, input) => {
+    root.appendChild(el('h2', 'sec', t('fx.memoryTitle')));
+    root.appendChild(switchRow('memory-enabled', cache.memory.enabled, t('fx.memoryToggle'), async (on, input) => {
       try { cache.memory = await call('/bridge/memory', 'PUT', { enabled: on }); setError(''); }
       catch (err) { input.checked = !on; setError(err.message); }
       renderMemory();
     }));
-    root.appendChild(el('p', 'muted', 'El modelo guarda aquí lo que le parezca útil recordar (nunca contraseñas ni claves) y lo recibe al principio de cada chat, también el proveedor que responda. Los cambios se aplican al momento.'));
+    root.appendChild(el('p', 'muted', t('fx.memoryHint')));
     const memList = el('div', 'fx-list');
     memList.id = 'memory-list';
     root.appendChild(memList);
@@ -362,9 +363,9 @@
     const memInput = el('input');
     memInput.type = 'text';
     memInput.id = 'memory-input';
-    memInput.placeholder = 'Añadir un recuerdo, por ejemplo: Prefiere las respuestas en tablas';
+    memInput.placeholder = t('fx.memoryPh');
     memInput.maxLength = 500;
-    const memAddBtn = el('button', 'btn ghost', 'Añadir');
+    const memAddBtn = el('button', 'btn ghost', t('common.add'));
     memAddBtn.type = 'button';
     const addMem = async () => {
       const text = memInput.value.trim();
@@ -378,8 +379,8 @@
     memAdd.append(memInput, memAddBtn);
     memAdd.id = 'memory-add';
     root.appendChild(memAdd);
-    const memClear = confirmButton('Borrar toda la memoria', '¿Seguro? Pulsa otra vez para borrarla', async () => {
-      try { cache.memory = await call('/bridge/memory', 'DELETE'); setError(''); ctx.toast('Memoria borrada.'); }
+    const memClear = confirmButton(t('fx.memoryClear'), t('fx.memoryClearConfirm'), async () => {
+      try { cache.memory = await call('/bridge/memory', 'DELETE'); setError(''); ctx.toast(t('fx.memoryCleared')); }
       catch (err) { setError(err.message); }
       renderMemory();
     });
@@ -389,22 +390,23 @@
     root.appendChild(clearRow);
 
     // Habilidades
-    root.appendChild(el('h2', 'sec', 'Habilidades'));
-    root.appendChild(el('p', 'muted', 'Guías especializadas para tipos de tarea. El modelo solo ve su nombre y descripción, y carga las instrucciones completas cuando las necesita. Los cambios se aplican al momento.'));
+    root.appendChild(el('h2', 'sec', t('fx.skillsTitle')));
+    root.appendChild(el('p', 'muted', t('fx.skillsHint')));
     const skList = el('div', 'fx-list');
     skList.id = 'skill-list';
     root.appendChild(skList);
-    const newBtn = el('button', 'btn ghost fx-new', '+ Nueva habilidad');
+    const newBtn = el('button', 'btn ghost fx-new', t('fx.newSkill'));
     newBtn.type = 'button';
     newBtn.addEventListener('click', () => openEditor(null));
     root.appendChild(newBtn);
 
     const ed = el('div', 'fx-editor hidden');
     ed.id = 'skill-editor';
-    ed.innerHTML = '<label>Nombre<input id="skill-name" type="text" maxlength="60" placeholder="Por ejemplo: Recetas de cocina"></label>' +
-      '<label>Descripción (cuándo usarla, en una línea)<input id="skill-desc" type="text" maxlength="300" placeholder="Por ejemplo: Proponer recetas con lo que hay en la nevera, con cantidades y pasos."></label>' +
-      '<label>Instrucciones<textarea id="skill-body" rows="10" placeholder="Explica paso a paso cómo debe trabajar el modelo en este tipo de tarea: qué preguntar, qué formato usar, qué evitar…"></textarea></label>' +
-      '<div class="fx-actions"><button type="button" id="skill-cancel" class="btn ghost">Cancelar</button><button type="button" id="skill-save" class="btn primary">Guardar habilidad</button></div>';
+    ed.innerHTML = '<label><span data-i18n="fx.skillName"></span><input id="skill-name" type="text" maxlength="60" data-i18n-placeholder="fx.skillNamePh"></label>' +
+      '<label><span data-i18n="fx.skillDesc"></span><input id="skill-desc" type="text" maxlength="300" data-i18n-placeholder="fx.skillDescPh"></label>' +
+      '<label><span data-i18n="fx.skillBody"></span><textarea id="skill-body" rows="10" data-i18n-placeholder="fx.skillBodyPh"></textarea></label>' +
+      '<div class="fx-actions"><button type="button" id="skill-cancel" class="btn ghost" data-i18n="common.cancel"></button><button type="button" id="skill-save" class="btn primary" data-i18n="fx.skillSave"></button></div>';
+    BridgeI18n.apply(ed);
     root.appendChild(ed);
     root.appendChild(el('div', 'error-text')).id = 'fx-error';
 
@@ -422,13 +424,13 @@
     $('memory-add').classList.toggle('hidden', !on);
     const items = cache.memory.memories || [];
     $('memory-clear').classList.toggle('hidden', !items.length);
-    if (!items.length) { list.appendChild(el('div', 'folder-empty', on ? 'Todavía no hay nada guardado.' : 'La memoria está desactivada.')); return; }
+    if (!items.length) { list.appendChild(el('div', 'folder-empty', on ? t('fx.memoryNone') : t('fx.memoryOff'))); return; }
     for (const m of items) {
       const row = el('div', 'fx-row');
       const text = el('div', 'fx-row-text');
       text.appendChild(el('span', '', m.text));
-      if (m.created) text.appendChild(el('small', '', new Date(m.created).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })));
-      row.append(text, iconBtn(ICON_X, 'Olvidar', async () => {
+      if (m.created) text.appendChild(el('small', '', new Date(m.created).toLocaleDateString(BridgeI18n.locale, { day: 'numeric', month: 'short', year: 'numeric' })));
+      row.append(text, iconBtn(ICON_X, t('fx.forget'), async () => {
         try { cache.memory = await call('/bridge/memory/' + encodeURIComponent(m.id), 'DELETE'); setError(''); }
         catch (err) { setError(err.message); }
         renderMemory();
@@ -441,14 +443,14 @@
     const list = $('skill-list');
     if (!list) return;
     list.innerHTML = '';
-    if (!cache.skills.length) { list.appendChild(el('div', 'folder-empty', 'No hay habilidades.')); return; }
+    if (!cache.skills.length) { list.appendChild(el('div', 'folder-empty', t('fx.noSkills'))); return; }
     for (const s of cache.skills) {
       const row = el('div', 'fx-row fx-skill' + (s.enabled ? '' : ' fx-off'));
       const sw = el('label', 'switch-row fx-switch');
       const input = el('input');
       input.type = 'checkbox';
       input.checked = s.enabled;
-      input.setAttribute('aria-label', 'Activar ' + s.name);
+      input.setAttribute('aria-label', t('fx.enable', { name: s.name }));
       input.addEventListener('change', async () => {
         try { cache.skills = (await call('/bridge/skills/' + encodeURIComponent(s.id) + '/enabled', 'PUT', { enabled: input.checked })).skills; setError(''); }
         catch (err) { input.checked = !input.checked; setError(err.message); }
@@ -457,22 +459,22 @@
       sw.append(input, el('span', 'switch'));
       const text = el('div', 'fx-row-text');
       const title = el('b', '', s.name);
-      if (!s.builtin) title.appendChild(el('em', 'fx-badge', 'propia'));
+      if (!s.builtin) title.appendChild(el('em', 'fx-badge', t('fx.own')));
       text.append(title, el('small', '', s.description));
       row.append(sw, text);
       if (s.builtin) {
-        row.appendChild(iconBtn(ICON_COPY, 'Duplicar como habilidad propia', () => openEditor(s, true)));
+        row.appendChild(iconBtn(ICON_COPY, t('fx.duplicate'), () => openEditor(s, true)));
       } else {
-        row.appendChild(iconBtn(ICON_EDIT, 'Editar', () => openEditor(s)));
-        const del = iconBtn(ICON_X, 'Borrar', async () => {
+        row.appendChild(iconBtn(ICON_EDIT, t('common.edit'), () => openEditor(s)));
+        const del = iconBtn(ICON_X, t('common.delete'), async () => {
           if (del.dataset.armed !== '1') {
             del.dataset.armed = '1';
             del.classList.add('fx-armed');
-            del.title = 'Pulsa otra vez para borrar';
-            setTimeout(() => { del.dataset.armed = ''; del.classList.remove('fx-armed'); del.title = 'Borrar'; }, 3500);
+            del.title = t('common.pressAgain');
+            setTimeout(() => { del.dataset.armed = ''; del.classList.remove('fx-armed'); del.title = t('common.delete'); }, 3500);
             return;
           }
-          try { await call('/bridge/skills/' + encodeURIComponent(s.id), 'DELETE'); setError(''); ctx.toast('Habilidad borrada.'); }
+          try { await call('/bridge/skills/' + encodeURIComponent(s.id), 'DELETE'); setError(''); ctx.toast(t('fx.skillDeleted')); }
           catch (err) { setError(err.message); }
           await loadSkills();
           renderSkills();
@@ -488,7 +490,7 @@
     const ed = $('skill-editor');
     setError('');
     editing = skill && !duplicate ? skill.id : null;
-    $('skill-name').value = skill ? skill.name + (duplicate ? ' (copia)' : '') : '';
+    $('skill-name').value = skill ? skill.name + (duplicate ? t('fx.copySuffix') : '') : '';
     $('skill-desc').value = skill ? skill.description : '';
     $('skill-body').value = '';
     ed.classList.remove('hidden');
@@ -509,7 +511,7 @@
       else await call('/bridge/skills', 'POST', body);
       setError('');
       closeEditor();
-      ctx.toast('Habilidad guardada.');
+      ctx.toast(t('fx.skillSaved'));
       await loadSkills();
       renderSkills();
     } catch (err) {
@@ -530,6 +532,25 @@
     renderMemory();
     renderSkills();
   }
+
+  // Al cambiar de idioma: estilo, ajustes y habilidades (los nombres vienen del servidor).
+  document.addEventListener('bridgeai:lang', async () => {
+    styleLabel();
+    if (!$('style-menu')?.classList.contains('hidden')) renderStyleMenu();
+    if (ctx.token() == null) return;
+    const wasOpen = !$('settings').classList.contains('hidden');
+    await loadSkills();
+    const root = $('features-settings');
+    if (root && root.dataset.built) {
+      const draft = { name: $('skill-name')?.value, desc: $('skill-desc')?.value, body: $('skill-body')?.value, open: !$('skill-editor')?.classList.contains('hidden') };
+      buildSettings();
+      $('code-enabled').checked = codeEnabled;
+      renderMemory();
+      renderSkills();
+      if (draft.open) { $('skill-editor').classList.remove('hidden'); $('skill-name').value = draft.name; $('skill-desc').value = draft.desc; $('skill-body').value = draft.body; }
+    }
+    if (wasOpen) setError('');
+  });
 
   function init(opts) {
     Object.assign(ctx, opts || {});

@@ -1,6 +1,8 @@
 ---
 name: "Artefactos HTML y SVG"
 description: "Crear páginas, mini-apps, juegos, visualizaciones, diagramas o ilustraciones interactivas en un único bloque HTML o SVG que se muestra como vista previa."
+name_en: "HTML and SVG artifacts"
+description_en: "Create pages, mini-apps, games, visualizations, diagrams or interactive illustrations in a single HTML or SVG block shown as a preview."
 ---
 
 # Artefactos HTML y SVG

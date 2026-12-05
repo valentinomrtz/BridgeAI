@@ -1,6 +1,8 @@
 ---
 name: "Presentaciones y esquemas"
 description: "Preparar presentaciones, guiones de diapositivas, esquemas, índices y estructuras de charlas o documentos largos."
+name_en: "Presentations and outlines"
+description_en: "Prepare presentations, slide scripts, outlines, tables of contents and structures for talks or long documents."
 ---
 
 # Presentaciones y esquemas

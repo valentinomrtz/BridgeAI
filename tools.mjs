@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fetchUrl } from './web.mjs';
+import { L } from './lang.mjs';
 
 const IS_WIN = process.platform === 'win32';
 const MAX_READ_BYTES = 512 * 1024;
@@ -30,11 +31,11 @@ export function createConfigStore(dataDir) {
       for (const raw of list) {
         const p = String(raw || '').trim().replace(/^"(.*)"$/, '$1');
         if (!p) continue;
-        if (!path.isAbsolute(p)) throw new ToolError(`"${p}" no es una ruta completa (por ejemplo C:\\Users\\Tu\\Desktop).`);
+        if (!path.isAbsolute(p)) throw new ToolError(L(`"${p}" no es una ruta completa (por ejemplo C:\\Users\\Tu\\Desktop).`, `"${p}" is not a full path (for example C:\\Users\\You\\Desktop).`));
         let real;
-        try { real = await fs.realpath(p); } catch { throw new ToolError(`La carpeta "${p}" no existe.`); }
+        try { real = await fs.realpath(p); } catch { throw new ToolError(L(`La carpeta "${p}" no existe.`, `The folder "${p}" does not exist.`)); }
         const st = await fs.stat(real);
-        if (!st.isDirectory()) throw new ToolError(`"${p}" es un archivo, no una carpeta.`);
+        if (!st.isDirectory()) throw new ToolError(L(`"${p}" es un archivo, no una carpeta.`, `"${p}" is a file, not a folder.`));
         if (!clean.some((c) => same(c, real))) clean.push(real);
       }
       config.folders = clean;
@@ -56,8 +57,8 @@ function inside(root, target) {
 // también después de seguir enlaces simbólicos y uniones.
 async function resolveSafe(store, input, { mustExist = true } = {}) {
   const roots = store.folders;
-  if (!roots.length) throw new ToolError('No hay carpetas autorizadas. El usuario debe añadir alguna en Ajustes.');
-  if (typeof input !== 'string' || !input.trim()) throw new ToolError('Falta la ruta.');
+  if (!roots.length) throw new ToolError(L('No hay carpetas autorizadas. El usuario debe añadir alguna en Ajustes.', 'There are no authorized folders. The user must add one in Settings.'));
+  if (typeof input !== 'string' || !input.trim()) throw new ToolError(L('Falta la ruta.', 'The path is missing.'));
   const raw = input.trim().replace(/^"(.*)"$/, '$1');
   const abs = path.resolve(path.isAbsolute(raw) ? raw : path.join(roots[0], raw));
 
@@ -65,7 +66,7 @@ async function resolveSafe(store, input, { mustExist = true } = {}) {
   try {
     real = await fs.realpath(abs);
   } catch {
-    if (mustExist) throw new ToolError(`No existe: ${abs}`);
+    if (mustExist) throw new ToolError(L(`No existe: ${abs}`, `Does not exist: ${abs}`));
     // Para algo que se va a crear: resolver el antepasado más cercano que exista.
     let dir = path.dirname(abs);
     const rest = [path.basename(abs)];
@@ -73,14 +74,14 @@ async function resolveSafe(store, input, { mustExist = true } = {}) {
       try { real = path.join(await fs.realpath(dir), ...rest); break; }
       catch {
         const up = path.dirname(dir);
-        if (up === dir) throw new ToolError(`Ruta no válida: ${abs}`);
+        if (up === dir) throw new ToolError(L(`Ruta no válida: ${abs}`, `Invalid path: ${abs}`));
         rest.unshift(path.basename(dir));
         dir = up;
       }
     }
   }
   const root = roots.find((r) => inside(r, real));
-  if (!root) throw new ToolError(`Acceso denegado: ${abs} está fuera de las carpetas autorizadas (${roots.join('; ')}).`);
+  if (!root) throw new ToolError(L(`Acceso denegado: ${abs} está fuera de las carpetas autorizadas (${roots.join('; ')}).`, `Access denied: ${abs} is outside the authorized folders (${roots.join('; ')}).`));
   return { path: real, root, isRoot: same(root, real) };
 }
 
@@ -92,9 +93,9 @@ function looksBinary(buf) {
 
 async function readText(p) {
   const st = await fs.stat(p);
-  if (st.isDirectory()) throw new ToolError(`${p} es una carpeta. Usa list_directory.`);
+  if (st.isDirectory()) throw new ToolError(L(`${p} es una carpeta. Usa list_directory.`, `${p} is a folder. Use list_directory.`));
   const buf = await fs.readFile(p);
-  if (looksBinary(buf)) throw new ToolError(`${path.basename(p)} es un archivo binario (${path.extname(p) || 'sin extensión'}); solo puedo leer archivos de texto (.md, .txt, código, .csv, .json…) y PDF.`);
+  if (looksBinary(buf)) throw new ToolError(L(`${path.basename(p)} es un archivo binario (${path.extname(p) || 'sin extensión'}); solo puedo leer archivos de texto (.md, .txt, código, .csv, .json…) y PDF.`, `${path.basename(p)} is a binary file (${path.extname(p) || 'no extension'}); I can only read text files (.md, .txt, code, .csv, .json…) and PDFs.`));
   let text = buf.toString('utf8');
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   return { text, size: st.size };
@@ -114,8 +115,8 @@ export async function pdfToText(data, startPage = 1, maxPages = MAX_PDF_PAGES) {
   try {
     doc = await pdfjs.getDocument({ data, useSystemFonts: true, isEvalSupported: false, verbosity: 0 }).promise;
   } catch (err) {
-    if (err?.name === 'PasswordException') throw new ToolError('El PDF está protegido con contraseña.');
-    throw new ToolError('No se pudo abrir el PDF: ' + (err?.message || err));
+    if (err?.name === 'PasswordException') throw new ToolError(L('El PDF está protegido con contraseña.', 'The PDF is password protected.'));
+    throw new ToolError(L('No se pudo abrir el PDF: ', 'Could not open the PDF: ') + (err?.message || err));
   }
   try {
     const total = doc.numPages;
@@ -126,7 +127,7 @@ export async function pdfToText(data, startPage = 1, maxPages = MAX_PDF_PAGES) {
     for (let n = start; n <= end; n++) {
       const tc = await (await doc.getPage(n)).getTextContent();
       const text = tc.items.map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-      const block = `--- Página ${n} ---\n${text}`;
+      const block = `--- ${L('Página', 'Page')} ${n} ---\n${text}`;
       bytes += Buffer.byteLength(block);
       if (bytes > MAX_READ_BYTES && parts.length) break;
       parts.push(block);
@@ -137,11 +138,11 @@ export async function pdfToText(data, startPage = 1, maxPages = MAX_PDF_PAGES) {
     const scanned = chars < pagesRead * 15;
     return {
       total_pages: total,
-      showing: `páginas ${start}-${lastPage}`,
+      showing: L(`páginas ${start}-${lastPage}`, `pages ${start}-${lastPage}`),
       content: parts.join('\n\n'),
       note: [
-        scanned ? 'Apenas hay texto: probablemente es un PDF escaneado (imágenes). No puedo leer el texto de imágenes.' : '',
-        lastPage < total ? `Hay más páginas: vuelve a llamar con start_page=${lastPage + 1}.` : '',
+        scanned ? L('Apenas hay texto: probablemente es un PDF escaneado (imágenes). No puedo leer el texto de imágenes.', 'There is hardly any text: this is probably a scanned PDF (images). I cannot read text inside images.') : '',
+        lastPage < total ? L(`Hay más páginas: vuelve a llamar con start_page=${lastPage + 1}.`, `There are more pages: call again with start_page=${lastPage + 1}.`) : '',
       ].filter(Boolean).join(' ') || undefined,
     };
   } finally {
@@ -176,7 +177,7 @@ function sendToRecycleBin(p, isDir) {
     let err = '';
     ps.stderr.on('data', (d) => { err += d; });
     ps.on('error', reject);
-    ps.on('close', (code) => (code === 0 ? resolve() : reject(new ToolError('No se pudo enviar a la Papelera: ' + err.trim()))));
+    ps.on('close', (code) => (code === 0 ? resolve() : reject(new ToolError(L('No se pudo enviar a la Papelera: ', 'Could not send to the Recycle Bin: ') + err.trim()))));
   });
 }
 
@@ -195,21 +196,21 @@ export const TOOLS = {
     async run(store, { path: p, recursive = false, max_depth = 3 }) {
       const t = await resolveSafe(store, p);
       const st = await fs.stat(t.path);
-      if (!st.isDirectory()) throw new ToolError(`${t.path} es un archivo, no una carpeta.`);
+      if (!st.isDirectory()) throw new ToolError(L(`${t.path} es un archivo, no una carpeta.`, `${t.path} is a file, not a folder.`));
       const maxDepth = recursive ? Math.max(0, Math.min(Number(max_depth) || 3, 6)) - 1 : 0;
       const out = [];
       let truncated = false;
       for await (const { entry, full, depth } of walk(t.path, 0, maxDepth)) {
         if (out.length >= MAX_LIST_ENTRIES) { truncated = true; break; }
         const rel = path.relative(t.path, full);
-        if (entry.isDirectory()) out.push(`${'  '.repeat(depth)}[carpeta] ${rel}`);
+        if (entry.isDirectory()) out.push(`${'  '.repeat(depth)}[${L('carpeta', 'folder')}] ${rel}`);
         else {
           let size = '';
           try { size = fmtSize((await fs.stat(full)).size); } catch { /* sin acceso */ }
           out.push(`${'  '.repeat(depth)}${rel}${size ? '  (' + size + ')' : ''}`);
         }
       }
-      return { path: t.path, entries: out, truncated, note: truncated ? `Mostrando las primeras ${MAX_LIST_ENTRIES} entradas.` : undefined };
+      return { path: t.path, entries: out, truncated, note: truncated ? L(`Mostrando las primeras ${MAX_LIST_ENTRIES} entradas.`, `Showing the first ${MAX_LIST_ENTRIES} entries.`) : undefined };
     },
   },
 
@@ -219,11 +220,11 @@ export const TOOLS = {
       const t = await resolveSafe(store, p);
       if (path.extname(t.path).toLowerCase() === '.pdf') {
         const st = await fs.stat(t.path);
-        if (st.size > 100 * 1024 * 1024) throw new ToolError('El PDF es demasiado grande (más de 100 MB).');
+        if (st.size > 100 * 1024 * 1024) throw new ToolError(L('El PDF es demasiado grande (más de 100 MB).', 'The PDF is too large (over 100 MB).'));
         return { path: t.path, ...(await readPdf(t.path, start_page, max_pages)) };
       }
       const { text, size } = await readText(t.path);
-      if (size > 20 * 1024 * 1024) throw new ToolError('El archivo es demasiado grande (más de 20 MB).');
+      if (size > 20 * 1024 * 1024) throw new ToolError(L('El archivo es demasiado grande (más de 20 MB).', 'The file is too large (over 20 MB).'));
       const lines = text.split(/\r?\n/);
       const start = Math.max(1, Number(start_line) || 1);
       const count = Math.max(1, Math.min(Number(max_lines) || MAX_READ_LINES, MAX_READ_LINES));
@@ -234,9 +235,9 @@ export const TOOLS = {
       return {
         path: t.path,
         total_lines: lines.length,
-        showing: `líneas ${start}-${end}`,
+        showing: L(`líneas ${start}-${end}`, `lines ${start}-${end}`),
         content: slice,
-        note: end < lines.length || cut ? `Hay más contenido: vuelve a llamar con start_line=${end + 1}.` : undefined,
+        note: end < lines.length || cut ? L(`Hay más contenido: vuelve a llamar con start_line=${end + 1}.`, `There is more content: call again with start_line=${end + 1}.`) : undefined,
       };
     },
   },
@@ -245,7 +246,7 @@ export const TOOLS = {
     mutating: false,
     async run(store, { path: p, name_pattern, content }) {
       const t = await resolveSafe(store, p);
-      if (!name_pattern && !content) throw new ToolError('Indica name_pattern o content.');
+      if (!name_pattern && !content) throw new ToolError(L('Indica name_pattern o content.', 'Provide name_pattern or content.'));
       const nameRe = name_pattern ? wildcard(name_pattern.includes('*') || name_pattern.includes('?') ? name_pattern : `*${name_pattern}*`) : null;
       const needle = content ? String(content).toLowerCase() : null;
       const results = [];
@@ -253,7 +254,7 @@ export const TOOLS = {
       for await (const { entry, full } of walk(t.path, 0, 12)) {
         if (results.length >= MAX_SEARCH_RESULTS || scanned >= MAX_SEARCH_FILES) break;
         if (entry.isDirectory()) {
-          if (!needle && nameRe?.test(entry.name)) results.push({ path: full, type: 'carpeta' });
+          if (!needle && nameRe?.test(entry.name)) results.push({ path: full, type: L('carpeta', 'folder') });
           continue;
         }
         scanned++;
@@ -277,16 +278,16 @@ export const TOOLS = {
   write_file: {
     mutating: true,
     async preview(store, { path: p, content }) {
-      if (typeof content !== 'string') throw new ToolError('Falta content.');
-      if (Buffer.byteLength(content) > MAX_WRITE_BYTES) throw new ToolError('El contenido supera 2 MB.');
+      if (typeof content !== 'string') throw new ToolError(L('Falta content.', 'content is missing.'));
+      if (Buffer.byteLength(content) > MAX_WRITE_BYTES) throw new ToolError(L('El contenido supera 2 MB.', 'The content exceeds 2 MB.'));
       const t = await resolveSafe(store, p, { mustExist: false });
       let before = null;
       if (existsSync(t.path)) {
         const st = await fs.stat(t.path);
-        if (st.isDirectory()) throw new ToolError(`${t.path} es una carpeta.`);
+        if (st.isDirectory()) throw new ToolError(L(`${t.path} es una carpeta.`, `${t.path} is a folder.`));
         before = (await readText(t.path)).text;
       }
-      return { action: before === null ? 'Crear archivo' : 'Sobrescribir archivo', path: t.path, before, after: content };
+      return { action: before === null ? L('Crear archivo', 'Create file') : L('Sobrescribir archivo', 'Overwrite file'), path: t.path, before, after: content };
     },
     async run(store, args) {
       const pv = await this.preview(store, args);
@@ -299,8 +300,8 @@ export const TOOLS = {
   edit_file: {
     mutating: true,
     async preview(store, { path: p, old_text, new_text, replace_all = false }) {
-      if (typeof old_text !== 'string' || !old_text) throw new ToolError('Falta old_text.');
-      if (typeof new_text !== 'string') throw new ToolError('Falta new_text.');
+      if (typeof old_text !== 'string' || !old_text) throw new ToolError(L('Falta old_text.', 'old_text is missing.'));
+      if (typeof new_text !== 'string') throw new ToolError(L('Falta new_text.', 'new_text is missing.'));
       const t = await resolveSafe(store, p);
       const before = (await readText(t.path)).text;
       // Tolerar diferencias de saltos de línea entre el modelo y el archivo.
@@ -308,10 +309,10 @@ export const TOOLS = {
       const fix = (s) => (crlf ? s.replace(/\r?\n/g, '\r\n') : s.replace(/\r\n/g, '\n'));
       const oldT = fix(old_text), newT = fix(new_text);
       const count = before.split(oldT).length - 1;
-      if (count === 0) throw new ToolError('old_text no aparece en el archivo. Léelo otra vez con read_file y copia el texto exacto.');
-      if (count > 1 && !replace_all) throw new ToolError(`old_text aparece ${count} veces. Añade más contexto para que sea único o usa replace_all=true.`);
+      if (count === 0) throw new ToolError(L('old_text no aparece en el archivo. Léelo otra vez con read_file y copia el texto exacto.', 'old_text does not appear in the file. Read it again with read_file and copy the exact text.'));
+      if (count > 1 && !replace_all) throw new ToolError(L(`old_text aparece ${count} veces. Añade más contexto para que sea único o usa replace_all=true.`, `old_text appears ${count} times. Add more context so it is unique, or use replace_all=true.`));
       const after = replace_all ? before.split(oldT).join(newT) : before.replace(oldT, () => newT);
-      return { action: 'Modificar archivo', path: t.path, before, after, replacements: replace_all ? count : 1 };
+      return { action: L('Modificar archivo', 'Edit file'), path: t.path, before, after, replacements: replace_all ? count : 1 };
     },
     async run(store, args) {
       const pv = await this.preview(store, args);
@@ -324,8 +325,8 @@ export const TOOLS = {
     mutating: true,
     async preview(store, { path: p }) {
       const t = await resolveSafe(store, p, { mustExist: false });
-      if (existsSync(t.path)) throw new ToolError(`Ya existe: ${t.path}`);
-      return { action: 'Crear carpeta', path: t.path };
+      if (existsSync(t.path)) throw new ToolError(L(`Ya existe: ${t.path}`, `Already exists: ${t.path}`));
+      return { action: L('Crear carpeta', 'Create folder'), path: t.path };
     },
     async run(store, args) {
       const pv = await this.preview(store, args);
@@ -338,10 +339,10 @@ export const TOOLS = {
     mutating: true,
     async preview(store, { from, to }) {
       const a = await resolveSafe(store, from);
-      if (a.isRoot) throw new ToolError('No se puede mover una carpeta autorizada completa.');
+      if (a.isRoot) throw new ToolError(L('No se puede mover una carpeta autorizada completa.', 'An entire authorized folder cannot be moved.'));
       const b = await resolveSafe(store, to, { mustExist: false });
-      if (existsSync(b.path)) throw new ToolError(`El destino ya existe: ${b.path}`);
-      return { action: 'Mover / renombrar', path: a.path, to: b.path };
+      if (existsSync(b.path)) throw new ToolError(L(`El destino ya existe: ${b.path}`, `The destination already exists: ${b.path}`));
+      return { action: L('Mover / renombrar', 'Move / rename'), path: a.path, to: b.path };
     },
     async run(store, args) {
       const pv = await this.preview(store, args);
@@ -355,14 +356,14 @@ export const TOOLS = {
     mutating: true,
     async preview(store, { path: p }) {
       const t = await resolveSafe(store, p);
-      if (t.isRoot) throw new ToolError('No se puede borrar una carpeta autorizada completa.');
+      if (t.isRoot) throw new ToolError(L('No se puede borrar una carpeta autorizada completa.', 'An entire authorized folder cannot be deleted.'));
       const st = await fs.stat(t.path);
-      return { action: st.isDirectory() ? 'Enviar carpeta a la Papelera' : 'Enviar archivo a la Papelera', path: t.path, isDir: st.isDirectory() };
+      return { action: st.isDirectory() ? L('Enviar carpeta a la Papelera', 'Send folder to the Recycle Bin') : L('Enviar archivo a la Papelera', 'Send file to the Recycle Bin'), path: t.path, isDir: st.isDirectory() };
     },
     async run(store, args) {
       const pv = await this.preview(store, args);
       await sendToRecycleBin(pv.path, pv.isDir);
-      return { ok: true, path: pv.path, note: 'Enviado a la Papelera de reciclaje.' };
+      return { ok: true, path: pv.path, note: L('Enviado a la Papelera de reciclaje.', 'Sent to the Recycle Bin.') };
     },
   },
 };
@@ -375,7 +376,7 @@ TOOLS.fetch_url = {
 
 export async function runTool(store, name, args, mode) {
   const tool = TOOLS[name];
-  if (!tool) throw new ToolError(`Herramienta desconocida: ${name}`);
+  if (!tool) throw new ToolError(L(`Herramienta desconocida: ${name}`, `Unknown tool: ${name}`));
   if (mode === 'preview') {
     if (!tool.mutating) return { readOnly: true };
     return tool.preview(store, args || {});

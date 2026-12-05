@@ -1,6 +1,8 @@
 ---
 name: "Revisión de código"
 description: "Revisar código en busca de errores, problemas de seguridad, rendimiento y legibilidad, con hallazgos priorizados y correcciones concretas."
+name_en: "Code review"
+description_en: "Review code for bugs, security issues, performance and readability, with prioritized findings and concrete fixes."
 ---
 
 # Revisión de código

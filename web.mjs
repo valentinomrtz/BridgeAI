@@ -8,6 +8,7 @@ import dns from 'node:dns';
 import net from 'node:net';
 import zlib from 'node:zlib';
 import { ToolError, pdfToText } from './tools.mjs';
+import { L, getLang } from './lang.mjs';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
@@ -47,7 +48,7 @@ function safeLookup(hostname, options, callback) {
     if (err) return callback(err);
     const blocked = addresses.find((a) => isPrivateAddress(a.address));
     if (blocked || !addresses.length) {
-      return callback(Object.assign(new Error(`${hostname} apunta a una dirección local o privada (${blocked?.address ?? 'sin dirección'}).`), { code: 'BRIDGE_BLOCKED' }));
+      return callback(Object.assign(new Error('blocked'), { code: 'BRIDGE_BLOCKED', hostname, address: blocked?.address }));
     }
     if (options?.all) return callback(null, addresses);
     callback(null, addresses[0].address, addresses[0].family);
@@ -56,14 +57,14 @@ function safeLookup(hostname, options, callback) {
 
 function checkUrl(raw) {
   let u;
-  try { u = new URL(String(raw).trim()); } catch { throw new ToolError('URL no válida: ' + raw); }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new ToolError('Solo se pueden abrir direcciones http o https.');
-  if (u.username || u.password) throw new ToolError('No se admiten URLs con usuario o contraseña.');
+  try { u = new URL(String(raw).trim()); } catch { throw new ToolError(L('URL no válida: ', 'Invalid URL: ') + raw); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new ToolError(L('Solo se pueden abrir direcciones http o https.', 'Only http or https addresses can be opened.'));
+  if (u.username || u.password) throw new ToolError(L('No se admiten URLs con usuario o contraseña.', 'URLs with a username or password are not supported.'));
   const host = u.hostname.replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.lan') || host.endsWith('.home.arpa')) {
-    throw new ToolError('No se pueden abrir direcciones de la red local.');
+    throw new ToolError(L('No se pueden abrir direcciones de la red local.', 'Local network addresses cannot be opened.'));
   }
-  if (net.isIP(host) && isPrivateAddress(host)) throw new ToolError('No se pueden abrir direcciones de la red local o privadas.');
+  if (net.isIP(host) && isPrivateAddress(host)) throw new ToolError(L('No se pueden abrir direcciones de la red local o privadas.', 'Local or private network addresses cannot be opened.'));
   return u;
 }
 
@@ -77,7 +78,7 @@ function requestOnce(u, ua) {
       headers: {
         'User-Agent': ua,
         Accept: 'text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,application/json;q=0.8,*/*;q=0.5',
-        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+        'Accept-Language': getLang() === 'en' ? 'en-US,en;q=0.9,es;q=0.5' : 'es-ES,es;q=0.9,en;q=0.8',
         'Accept-Encoding': 'gzip, deflate, br',
       },
       timeout: TIMEOUT_MS,
@@ -107,7 +108,7 @@ function requestOnce(u, ua) {
       stream.on('close', () => { if (truncated) done(); });
       stream.on('error', (e) => (truncated ? done() : reject(e)));
     });
-    req.on('timeout', () => req.destroy(Object.assign(new Error('La página tardó demasiado en responder.'), { code: 'BRIDGE_TIMEOUT' })));
+    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'BRIDGE_TIMEOUT' })));
     req.on('error', reject);
     req.end();
   });
@@ -120,15 +121,15 @@ async function download(rawUrl, ua = UA_BRIDGE) {
     try {
       r = await requestOnce(u, ua);
     } catch (err) {
-      if (err.code === 'BRIDGE_BLOCKED') throw new ToolError('Bloqueado por seguridad: ' + err.message);
-      if (err.code === 'ENOTFOUND') throw new ToolError('No existe el dominio ' + u.hostname + '.');
-      if (err.code === 'BRIDGE_TIMEOUT') throw new ToolError(err.message);
-      throw new ToolError('No se pudo abrir la página: ' + (err.message || err.code));
+      if (err.code === 'BRIDGE_BLOCKED') throw new ToolError(L('Bloqueado por seguridad: ', 'Blocked for security: ') + L(`${err.hostname} apunta a una dirección local o privada (${err.address ?? 'sin dirección'}).`, `${err.hostname} points to a local or private address (${err.address ?? 'no address'}).`));
+      if (err.code === 'ENOTFOUND') throw new ToolError(L('No existe el dominio ', 'The domain does not exist: ') + u.hostname + '.');
+      if (err.code === 'BRIDGE_TIMEOUT') throw new ToolError(L('La página tardó demasiado en responder.', 'The page took too long to respond.'));
+      throw new ToolError(L('No se pudo abrir la página: ', 'Could not open the page: ') + (err.message || err.code));
     }
     if (r.redirect) { u = checkUrl(new URL(r.redirect, u).href); continue; }
     return { ...r, url: u.href };
   }
-  throw new ToolError('Demasiadas redirecciones.');
+  throw new ToolError(L('Demasiadas redirecciones.', 'Too many redirects.'));
 }
 
 // ---------- HTML a texto ----------
@@ -227,7 +228,7 @@ function decodeBody(buf, type) {
 
 // ---------- Herramienta ----------
 export async function fetchUrl({ url, start_char = 0, max_chars = DEFAULT_CHARS, start_page, max_pages }) {
-  if (!url) throw new ToolError('Falta la URL.');
+  if (!url) throw new ToolError(L('Falta la URL.', 'The URL is missing.'));
   let r = await download(url);
   // Hay sitios que rechazan a los bots y otros a quien finge ser navegador:
   // si nos cierran la puerta, un segundo intento como navegador.
@@ -236,16 +237,16 @@ export async function fetchUrl({ url, start_char = 0, max_chars = DEFAULT_CHARS,
     if (again && again.status < 400) r = again;
   }
   if (r.status >= 400) {
-    throw new ToolError(`La página respondió con un error ${r.status}${r.status === 403 || r.status === 429 ? ' (puede que bloquee el acceso automático; prueba con otro resultado)' : ''}.`);
+    throw new ToolError(L(`La página respondió con un error ${r.status}${r.status === 403 || r.status === 429 ? ' (puede que bloquee el acceso automático; prueba con otro resultado)' : ''}.`, `The page responded with error ${r.status}${r.status === 403 || r.status === 429 ? ' (it may block automated access; try another result)' : ''}.`));
   }
   const isPdf = r.type.includes('application/pdf') || r.body.subarray(0, 5).toString('latin1') === '%PDF-';
   if (isPdf) {
-    if (r.truncated) throw new ToolError('El PDF es demasiado grande (más de 25 MB).');
+    if (r.truncated) throw new ToolError(L('El PDF es demasiado grande (más de 25 MB).', 'The PDF is too large (over 25 MB).'));
     return { url: r.url, type: 'pdf', ...(await pdfToText(new Uint8Array(r.body), start_page, max_pages)) };
   }
   const isHtml = r.type.includes('html') || /^\s*<(!doctype html|html)/i.test(r.body.subarray(0, 200).toString('latin1'));
   const isText = isHtml || /^(text\/|application\/(json|xml|rss\+xml|atom\+xml|javascript|ld\+json))/.test(r.type);
-  if (!isText) throw new ToolError(`No sé leer este tipo de contenido (${r.type || 'desconocido'}).`);
+  if (!isText) throw new ToolError(L(`No sé leer este tipo de contenido (${r.type || 'desconocido'}).`, `I cannot read this type of content (${r.type || 'unknown'}).`));
   const raw = decodeBody(r.body, r.type);
   const { title, text, links } = isHtml ? htmlToText(raw, r.url) : { title: '', text: raw, links: [] };
   const start = Math.max(0, Number(start_char) || 0);
@@ -253,14 +254,14 @@ export async function fetchUrl({ url, start_char = 0, max_chars = DEFAULT_CHARS,
   const content = text.slice(start, start + count);
   const end = start + content.length;
   const notes = [];
-  if (end < text.length) notes.push(`Hay más texto: vuelve a llamar con start_char=${end}.`);
-  if (r.truncated) notes.push('La página era muy grande y se ha recortado.');
-  if (isHtml && text.length < 300 && raw.length > 20000) notes.push('Apenas hay texto: puede que la página se genere con JavaScript o pida iniciar sesión.');
+  if (end < text.length) notes.push(L(`Hay más texto: vuelve a llamar con start_char=${end}.`, `There is more text: call again with start_char=${end}.`));
+  if (r.truncated) notes.push(L('La página era muy grande y se ha recortado.', 'The page was very large and has been truncated.'));
+  if (isHtml && text.length < 300 && raw.length > 20000) notes.push(L('Apenas hay texto: puede que la página se genere con JavaScript o pida iniciar sesión.', 'There is hardly any text: the page may be generated with JavaScript or require signing in.'));
   return {
     url: r.url,
     title,
     total_chars: text.length,
-    showing: `caracteres ${start}-${end}`,
+    showing: L(`caracteres ${start}-${end}`, `characters ${start}-${end}`),
     content,
     links: start === 0 ? links.slice(0, 25) : undefined,
     note: notes.join(' ') || undefined,

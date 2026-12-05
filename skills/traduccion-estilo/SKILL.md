@@ -1,6 +1,8 @@
 ---
 name: "Traducción y corrección de estilo"
 description: "Traducir textos entre idiomas con naturalidad, y corregir ortografía, gramática y estilo respetando la voz del autor."
+name_en: "Translation and style editing"
+description_en: "Translate text between languages naturally, and fix spelling, grammar and style while respecting the author's voice."
 ---
 
 # Traducción y corrección de estilo
