@@ -1,0 +1,742 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[a4paper,top=3.1cm,bottom=2.4cm,left=2.4cm,right=2.4cm,headheight=28pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.misc}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage{textcomp}
+\usepackage[hidelinks,pdfusetitle,pdftitle={Guía de BridgeAI},pdfauthor={BridgeAI},pdflang={es}]{hyperref}
+
+% ---------- Colores ----------
+\definecolor{bbDark}{HTML}{262936}      % fondo Blueberry
+\definecolor{bbAccent}{HTML}{93B4D7}    % acento Blueberry
+\definecolor{bbInk}{HTML}{3A5F8E}       % Blueberry oscuro para papel blanco
+\definecolor{matcha}{HTML}{6A6F34}
+\definecolor{matchaBg}{HTML}{F1F2E4}
+\definecolor{rasp}{HTML}{C1416B}
+\definecolor{raspBg}{HTML}{FBEAF0}
+\definecolor{infoBg}{HTML}{EAF0F8}
+\definecolor{codeBg}{HTML}{F4F5F8}
+\hypersetup{colorlinks=true,linkcolor=bbInk,urlcolor=bbInk,citecolor=bbInk}
+
+% ---------- Logo en TikZ (viewBox 64x64, eje y hacia abajo) ----------
+% \bridgelogo{escala en cm por unidad}  -> cuadrado oscuro redondeado con estrella azul
+\newcommand{\bridgelogo}[1]{%
+\begin{tikzpicture}[x=#1 cm,y=-#1 cm,baseline=(current bounding box.center)]
+  \fill[bbDark,rounded corners=14*#1 cm] (0,0) rectangle (64,64);
+  \fill[bbAccent] (30,4) -- ++(6,18.5) -- (54,28) -- ++(-18,5.5) -- (30,52)
+      -- ++(-6,-18.5) -- (6,28) -- ++(18,-5.5) -- cycle;
+  \fill[bbAccent] (52,52) circle (6);
+  \fill[bbAccent] (12,54) circle (4);
+\end{tikzpicture}}
+% Variante sin fondo (estrella azul oscuro sobre blanco)
+\newcommand{\bridgemark}[2]{%
+\begin{tikzpicture}[x=#1 cm,y=-#1 cm,baseline=(current bounding box.center)]
+  \fill[#2] (30,4) -- ++(6,18.5) -- (54,28) -- ++(-18,5.5) -- (30,52)
+      -- ++(-6,-18.5) -- (6,28) -- ++(18,-5.5) -- cycle;
+  \fill[#2] (52,52) circle (6);
+  \fill[#2] (12,54) circle (4);
+\end{tikzpicture}}
+\newcommand{\wordmark}[1]{{\fontfamily{lmr}\selectfont\bfseries #1}}
+
+% ---------- Atajos ----------
+\newcommand{\flecha}{\ensuremath{\rightarrow}}
+\newcommand{\bs}{\textbackslash}
+\newcommand{\menu}[1]{\textsf{\textbf{#1}}}
+\newcommand{\ui}[1]{\textbf{#1}}
+\newcommand{\pNode}{\texttt{\%USERPROFILE\%\bs.node22}}
+\newcommand{\pApi}{\texttt{\%USERPROFILE\%\bs freellmapi}}
+\newcommand{\pApp}{\texttt{\%USERPROFILE\%\bs BridgeAI}}
+\newcommand{\fichero}[1]{\texttt{#1}}
+\newcommand{\herr}[1]{\texttt{#1}}
+
+% ---------- Listados ----------
+\lstdefinestyle{cmd}{basicstyle=\ttfamily\small,backgroundcolor=\color{codeBg},frame=single,
+  rulecolor=\color{bbAccent},breaklines=true,columns=fullflexible,keepspaces=true,
+  xleftmargin=0.3em,xrightmargin=0.3em,aboveskip=0.8em,belowskip=0.8em,framesep=5pt}
+\lstset{style=cmd,literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1}
+
+% ---------- Cajas ----------
+\tcbset{boxstyle/.style={enhanced,breakable,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  boxrule=0.5pt,arc=2pt,fonttitle=\sffamily\bfseries\small,before skip=10pt,after skip=10pt}}
+\newtcolorbox{consejo}[1][Consejo]{boxstyle,colback=matchaBg,colframe=matcha,title={#1},
+  borderline west={3pt}{0pt}{matcha}}
+\newtcolorbox{aviso}[1][Atención]{boxstyle,colback=raspBg,colframe=rasp,title={#1},
+  borderline west={3pt}{0pt}{rasp}}
+\newtcolorbox{nota}[1][Nota]{boxstyle,colback=infoBg,colframe=bbInk,title={#1},
+  borderline west={3pt}{0pt}{bbInk}}
+
+% ---------- Títulos ----------
+\titleformat{\section}{\sffamily\bfseries\Large\color{bbInk}}{\thesection}{0.8em}{}[\vspace{-0.5em}{\color{bbAccent}\titlerule[1pt]}]
+\titleformat{\subsection}{\sffamily\bfseries\large\color{matcha}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\normalsize\color{bbDark}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.9em}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.5em}
+
+% ---------- Cabecera y pie ----------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\bridgelogo{0.0075}\hspace{0.4em}\wordmark{\large BridgeAI}}
+\rhead{\sffamily\small\color{bbInk}Guía de usuario}
+\cfoot{\sffamily\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bbAccent}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{\fancyhf{}\cfoot{\sffamily\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.2em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.25}
+\setcounter{tocdepth}{2}
+
+\begin{document}
+
+% =================== PORTADA ===================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[bbDark] (current page.north west) rectangle ([yshift=-12.5cm]current page.north east);
+  \fill[bbAccent] ([yshift=-12.5cm]current page.north west) rectangle ([yshift=-12.7cm]current page.north east);
+  \node[anchor=west] at ([xshift=2.6cm,yshift=-5.2cm]current page.north west) {\bridgelogo{0.05}};
+  \node[anchor=west,text=white] at ([xshift=7.2cm,yshift=-5.2cm]current page.north west)
+     {\fontfamily{lmr}\selectfont\fontsize{44}{48}\selectfont\bfseries BridgeAI};
+  \node[anchor=west,text=bbAccent] at ([xshift=7.3cm,yshift=-6.5cm]current page.north west)
+     {\sffamily\large Chat de escritorio para modelos gratuitos};
+\end{tikzpicture}
+\vspace*{9.2cm}
+
+{\sffamily\bfseries\fontsize{30}{34}\selectfont\color{bbDark} Guía de BridgeAI\par}
+\vspace{0.6em}
+{\sffamily\Large\color{matcha} Asistente científico y académico con modelos gratuitos\par}
+\vspace{2.2cm}
+{\sffamily\large Instalación, configuración de modelos y uso\par}
+\vspace{0.4em}
+{\sffamily\color{gray} Guía para quienes van a instalar y probar la aplicación\par}
+\vfill
+{\sffamily\large diciembre de 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% =================== 1. QUÉ ES ===================
+\section{Qué es BridgeAI y cómo funciona}
+
+\textbf{BridgeAI} es una aplicación de escritorio para Windows que te ofrece un chat con inteligencia artificial parecido a los más conocidos, pero que usa \emph{modelos gratuitos}. Está pensada para trabajo científico y académico: buscar bibliografía, comprobar referencias, redactar, analizar datos y estudiar.
+
+BridgeAI no incluye ningún modelo propio. Envía tus mensajes a \textbf{FreeLLMAPI}, un programa gratuito que corre en tu ordenador y que reúne las capas gratuitas de decenas de proveedores (Groq, Google Gemini, OpenRouter, Cerebras, Mistral\ldots). Cuando un proveedor se queda sin cuota o falla, FreeLLMAPI pasa solo al siguiente.
+
+\subsection{Las piezas}
+
+\begin{center}
+\begin{tikzpicture}[
+  caja/.style={draw=bbInk,fill=infoBg,rounded corners=3pt,thick,minimum width=2.9cm,minimum height=1.5cm,
+    align=center,font=\sffamily\small,text width=2.7cm},
+  flecha/.style={-{Stealth[length=2.4mm]},thick,color=matcha},
+  etiqueta/.style={font=\sffamily\scriptsize\color{gray}}]
+  \node[caja] (a) {\textbf{Ventana de BridgeAI}\\ (Chrome)};
+  \node[caja,right=0.9cm of a] (b) {\textbf{Servidor local}\\ \texttt{127.0.0.1:3010}};
+  \node[caja,right=0.9cm of b] (c) {\textbf{FreeLLMAPI}\\ \texttt{127.0.0.1:3001}};
+  \node[caja,right=0.9cm of c,fill=matchaBg,draw=matcha] (d) {\textbf{Proveedores}\\ Groq, Gemini, OpenRouter, \ldots};
+  \draw[flecha] (a) -- (b);
+  \draw[flecha] (b) -- (c);
+  \draw[flecha] (c) -- (d);
+  \node[etiqueta,below=2pt of b] {solo en tu ordenador};
+  \node[etiqueta,below=2pt of c] {solo en tu ordenador};
+  \node[etiqueta,below=2pt of d,text=rasp] {internet};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{La ventana de BridgeAI} es lo que ves y usas. Se abre como una aplicación propia, sin barra de direcciones.
+  \item \textbf{El servidor local (puerto 3010)} sirve la interfaz, gestiona las carpetas que autorizas, la memoria y las habilidades, y reenvía las peticiones a FreeLLMAPI.
+  \item \textbf{FreeLLMAPI (puerto 3001)} guarda tus claves de proveedores, elige el modelo que responde y vigila los límites gratuitos. Tiene su propio panel web en \url{http://localhost:3001}, donde se configura todo lo relativo a modelos.
+  \item \textbf{Los proveedores} son las empresas que ofrecen modelos con capa gratuita. Solo esta última flecha sale de tu ordenador.
+\end{itemize}
+
+\begin{nota}[Idea clave]
+Para que BridgeAI responda necesitas \textbf{al menos una clave gratuita de un proveedor}, añadida en el panel de FreeLLMAPI. La sección~\ref{sec:modelos} explica cómo conseguirlas. Cuantos más proveedores añadas, menos probable es que te quedes sin respuesta.
+\end{nota}
+
+\subsection{Qué puedes hacer con ella}
+
+Chatear con respuestas en directo, adjuntar imágenes, buscar en internet y leer páginas o PDF en línea, trabajar con archivos de carpetas que tú autorices, crear páginas y gráficos (artefactos), ejecutar cálculos con código, usar habilidades especializadas (revisión bibliográfica, estadística, redacción científica\ldots), guardar preferencias en una memoria y exportar los chats. Todo ello se detalla en la sección~\ref{sec:uso}.
+
+% =================== 2. INSTALACIÓN ===================
+\section{Instalación paso a paso}
+\label{sec:instalacion}
+
+\subsection{Requisitos}
+\begin{itemize}
+  \item Windows 10 u 11.
+  \item \textbf{Google Chrome} (recomendado). Si no hay Chrome, se usa Microsoft Edge; si tampoco, el navegador predeterminado.
+  \item Conexión a internet durante la instalación y siempre que uses la aplicación.
+  \item Unos cientos de megabytes libres en disco (Node.js, FreeLLMAPI y sus dependencias).
+\end{itemize}
+No hace falta instalar Node.js ni Git por tu cuenta, y no se necesitan permisos de administrador: el instalador deja todo en tu carpeta de usuario.
+
+\subsection{Pasos}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{Descarga el ZIP} de BridgeAI (el propietario te habrá pasado el enlace).
+  \item \textbf{Descomprímelo} en una carpeta que vayas a conservar, por ejemplo dentro de \emph{Documentos}. Esa carpeta será la de la aplicación; no la borres después.
+  \item Abre la carpeta y haz \textbf{doble clic en} \ui{Instalar BridgeAI.cmd}.
+  \item Si aparece el aviso azul de Windows, sigue la nota de abajo.
+  \item Se abre una ventana negra con el progreso. \textbf{No la cierres} hasta que ponga \emph{«BridgeAI está instalado»} y pida pulsar Enter.
+  \item Al terminar se abren BridgeAI y el panel de FreeLLMAPI (\url{http://localhost:3001}) en Chrome. Continúa en la sección~\ref{sec:primer}.
+\end{enumerate}
+
+\begin{aviso}[Aviso de Windows SmartScreen]
+Windows puede mostrar «\emph{Windows protegió su PC}» porque el archivo viene de internet y no está firmado. Pulsa \ui{Más información} y después \ui{Ejecutar de todas formas}. Si usas un antivirus que bloquea el archivo, comprueba antes con quien te lo pasó que el ZIP es el correcto.
+\end{aviso}
+
+\subsection{Qué hace el instalador}
+Tarda unos minutos la primera vez (depende de tu conexión; cuenta con unos 5 a 15 minutos). Hace esto, en orden:
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{Node.js 22 portátil}: lo descarga de nodejs.org, comprueba su suma SHA-256 y lo deja en \pNode. No se instala nada en el sistema.
+  \item \textbf{BridgeAI}: usa la carpeta desde la que lo ejecutas e instala sus dependencias (lector de PDF).
+  \item \textbf{FreeLLMAPI}: lo descarga en \pApi, instala sus dependencias, compila el servidor y el panel, y crea su archivo \fichero{.env} con una clave de cifrado nueva.
+  \item \textbf{Accesos directos}: crea \ui{BridgeAI} en el escritorio y en el menú Inicio.
+  \item \textbf{Arranque}: inicia BridgeAI y abre el panel de FreeLLMAPI.
+\end{enumerate}
+
+\begin{consejo}
+El instalador se puede ejecutar otra vez sin riesgo: solo hace lo que falte y nunca borra tus datos. Si se interrumpe (por ejemplo, por un corte de internet), vuelve a lanzarlo y continúa donde se quedó.
+\end{consejo}
+
+\subsection{Dónde queda cada cosa}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Ubicación} & \textbf{Contenido} \\
+\midrule
+La carpeta de BridgeAI (donde descomprimiste el ZIP) & La aplicación. Dentro: \fichero{data\bs} (tu memoria, carpetas autorizadas y habilidades propias) y \fichero{logs\bs} (registros). \\
+\pApi & FreeLLMAPI: base de datos con tus claves cifradas y tus conversaciones. \\
+\pNode & Node.js 22 portátil. \\
+Escritorio y menú Inicio & Accesos directos \ui{BridgeAI}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Uso diario}
+Abre BridgeAI con el acceso directo \ui{BridgeAI} del escritorio. Arranca por sí solo FreeLLMAPI y el servidor local si no estaban en marcha. Para pararlo todo (por ejemplo, si algo se queda colgado), ejecuta \fichero{stop.ps1} desde la carpeta de BridgeAI:
+\begin{lstlisting}
+powershell -ExecutionPolicy Bypass -File stop.ps1
+\end{lstlisting}
+
+% =================== 3. PRIMER ARRANQUE ===================
+\section{Primer arranque: crear la cuenta}
+\label{sec:primer}
+
+FreeLLMAPI protege su panel con una cuenta local. Solo se crea una vez.
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item En la pestaña de Chrome con \url{http://localhost:3001} verás \ui{Crea tu cuenta} (o \emph{Create your account}, según el idioma de tu navegador).
+  \item Escribe un \textbf{correo electrónico} (sirve cualquiera: no se envía a ningún sitio) y una \textbf{contraseña} de al menos 8 caracteres. Pulsa \ui{Crear cuenta}.
+  \item Aparece el panel de FreeLLMAPI. Aún no tienes claves; las añadirás en la sección~\ref{sec:modelos}.
+  \item Abre la ventana de \textbf{BridgeAI} (con el acceso directo del escritorio) y entra con \textbf{el mismo correo y la misma contraseña}.
+\end{enumerate}
+
+\begin{consejo}
+Apunta el correo y la contraseña en un lugar seguro. Si la sesión caduca, BridgeAI te pedirá entrar de nuevo con ellos. Si olvidas la contraseña, el panel tiene el enlace \ui{¿Olvidaste tu contraseña?}: el código de un solo uso no se envía por correo, sino que se escribe en el registro del servidor (normalmente en la carpeta \fichero{logs} de BridgeAI).
+\end{consejo}
+
+Después, en BridgeAI, ve a \menu{Instrucciones y ajustes \flecha{} Apariencia} para elegir idioma y tema (sección~\ref{sec:apariencia}).
+
+% =================== 4. MODELOS ===================
+\section{Añadir modelos y proveedores en FreeLLMAPI}
+\label{sec:modelos}
+
+Esta es la parte más importante de la configuración. BridgeAI no sabe nada de proveedores: todo lo que tiene que ver con claves, modelos y cuotas se hace en el \textbf{panel de FreeLLMAPI}, en \url{http://localhost:3001}. (También se abre desde BridgeAI con el enlace «Ver todo en el panel» del detalle de consumo.)
+
+\subsection{Cómo está organizado el panel}
+La barra superior del panel tiene estas secciones (los nombres en español vienen del idioma de tu navegador; si lo ves en inglés, son \emph{Models, Playground, Keys, Agents, Analytics}):
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}X@{}}
+\toprule
+\textbf{Sección} & \textbf{Para qué sirve} \\
+\midrule
+\ui{Claves} (\emph{Keys}) & Añadir las claves de los proveedores, comprobar que funcionan y ver la clave unificada. \\
+\ui{Modelos} (\emph{Models}) & Activar o desactivar modelos, ordenar la cadena de respaldo y elegir la estrategia de enrutamiento. Pestañas: \emph{Modelos de chat}, Imagen, Audio, Embeddings, Búsqueda\ldots \\
+\ui{Entorno de pruebas} (\emph{Playground}) & Chat de prueba del propio FreeLLMAPI. Comparte conversaciones con BridgeAI. \\
+\ui{Analíticas} (\emph{Analytics}) & Peticiones, tokens, latencia y errores por proveedor y modelo (24 h, 7, 30 y 90 días). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+La primera vez, el panel muestra además una lista \ui{Primeros pasos} con tres tareas: añadir una clave de proveedor, enviar una petición de prueba en el Entorno de pruebas y conectar una aplicación (esto último no hace falta con BridgeAI, que ya está conectada).
+
+\subsection{Paso 1: conseguir una clave gratuita}
+Una \emph{clave de API} es una contraseña larga que identifica tu cuenta en un proveedor. Se consigue gratis registrándote en su web. El proceso es parecido en todos:
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Entra en la web del proveedor (tabla~\ref{tab:prov}) y \textbf{crea una cuenta} con tu correo, o con tu cuenta de Google/GitHub.
+  \item Busca la sección de claves (suele llamarse \emph{API keys}) y pulsa \emph{Create API key} o similar.
+  \item \textbf{Copia la clave} en el momento: muchos proveedores solo la muestran una vez.
+  \item Elige la capa gratuita. Para estas capas no se debería pedir tarjeta de crédito; si te la pide, probablemente estás en un plan de pago.
+\end{enumerate}
+
+\begin{consejo}
+En el panel, la página \ui{Claves} incluye junto a cada proveedor un enlace \ui{Obtener clave API} que abre directamente la web donde se crea la clave. Es la forma más cómoda de no perderte.
+\end{consejo}
+
+\begin{aviso}[Tu clave es personal]
+Crea \textbf{una cuenta por proveedor}, a tu nombre, y no compartas la clave con nadie. Los proveedores prohíben revender o compartir el acceso, y una clave filtrada puede agotar tu cuota o bloquear tu cuenta. No pegues claves en chats, correos ni capturas de pantalla.
+\end{aviso}
+
+\subsection{Proveedores recomendados para empezar}
+FreeLLMAPI admite decenas de proveedores. Para empezar basta con \textbf{dos o tres} de esta lista, que son los más conocidos y estables.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{7.2cm}@{}}
+\caption{Proveedores gratuitos habituales. Los límites cambian a menudo: comprueba siempre las condiciones en la web del proveedor.}\label{tab:prov}\\
+\toprule
+\textbf{Proveedor} & \textbf{Dónde conseguir la clave} & \textbf{Notas} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Proveedor} & \textbf{Dónde conseguir la clave} & \textbf{Notas} \\
+\midrule
+\endhead
+\midrule \multicolumn{3}{r}{\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\textbf{Google AI Studio} (Gemini) & \url{https://aistudio.google.com/apikey} & Cuenta de Google. Cuota diaria que se reinicia a medianoche (hora del Pacífico). \textbf{En la capa gratuita, Google puede usar lo que envíes para mejorar sus productos.} \\
+\textbf{Groq} & \url{https://console.groq.com/keys} & Muy rápido. Límites por minuto y por día más estrictos en los modelos grandes. \\
+\textbf{Cerebras} & \url{https://cloud.cerebras.ai} & Muy rápido. La clave se crea desde el panel de la cuenta; no la compartas. \\
+\textbf{OpenRouter} & \url{https://openrouter.ai/keys} & Las rutas gratuitas llevan el sufijo \texttt{:free} y comparten un único cupo diario por cuenta. Algunos modelos gratuitos pueden registrar o entrenar con tus datos; revisa la ficha de cada modelo. \\
+\textbf{Mistral} & \url{https://console.mistral.ai/api-keys/} & Plan gratuito de la plataforma; sus condiciones permiten uso personal. \\
+\textbf{NVIDIA NIM} & \url{https://build.nvidia.com/settings/api-keys} & Acceso «de evaluación»: unas 40 peticiones por minuto entre todos los modelos. \\
+\textbf{Cloudflare Workers AI} & \url{https://dash.cloudflare.com} & La credencial se escribe como \texttt{ID\_de\_cuenta:token}. Algo más técnico de configurar. \\
+\textbf{Hugging Face} & \url{https://huggingface.co/settings/tokens} & Crédito mensual pequeño en la capa gratuita. \\
+\textbf{Ollama Cloud} & \url{https://ollama.com/settings/keys} & Plan gratuito con una petición simultánea y sesiones limitadas. \\
+\textbf{Z.ai (Zhipu)} & \url{https://z.ai/manage-apikey/apikey-list} & Entidad con sede en Singapur; revisa su política de datos. \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Sin clave (se activan sin registro; con límites muy bajos y menos privacidad)}}\\
+\textbf{Kilo Gateway} & ---  & Rutas gratuitas anónimas, unas 200 peticiones por hora por IP. \textbf{Registra las consultas y las usa para entrenar.} \\
+\textbf{OVHcloud AI Endpoints} & --- & Unas 2 peticiones por minuto por modelo y por IP. \\
+\textbf{AI Horde} & --- & Red comunitaria de voluntarios, con cola de espera; sin herramientas ni respuestas en directo. \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{No recomendado}}\\
+\textbf{Cohere} & \url{https://dashboard.cohere.com/api-keys} & Las condiciones de FreeLLMAPI lo marcan como «evitar» para uso personal. \\
+\end{longtable}
+}
+
+\begin{nota}[Sobre los límites y la privacidad]
+Las cifras exactas de cuota (peticiones por minuto, por día, tokens al mes) cambian sin avisar y varían por modelo. FreeLLMAPI las trae en su catálogo y las muestra en la página \ui{Modelos}; la web \url{https://freellmapi.co/models.html} tiene la lista completa. Qué hace cada proveedor con tus datos también depende de sus condiciones, que cambian: léelas antes de enviar información sensible (sección~\ref{sec:priv}).
+\end{nota}
+
+\subsection{Paso 2: añadir la clave en FreeLLMAPI}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item En el panel (\url{http://localhost:3001}) abre \ui{Claves}, pestaña \ui{Proveedores}.
+  \item En el selector \ui{Selecciona un proveedor\ldots} elige el proveedor (por ejemplo \emph{Groq}).
+  \item Pega la clave en el campo \ui{Token de API} (\emph{pega la clave aquí}). Puedes poner una \ui{Etiqueta} para reconocerla; es opcional. Para Cloudflare hay un campo extra \ui{ID de cuenta}.
+  \item Pulsa \ui{Añadir clave}. Aparece el aviso \emph{Clave añadida}.
+  \item Repite con el resto de proveedores. Puedes tener \textbf{varias claves del mismo proveedor} (por ejemplo, de dos cuentas): FreeLLMAPI las rota.
+\end{enumerate}
+
+Si ya tienes varias claves en un archivo, el panel tiene \ui{Importar archivo} (acepta \texttt{.env}, JSON, CSV o texto) y la opción de \ui{Pegar varias}.
+
+\begin{consejo}[Búsqueda en internet sin claves]
+Los motores de búsqueda \textbf{Parallel} y \textbf{Keenable} funcionan sin clave. Si el panel muestra \ui{Proveedores sin clave disponibles} en la página \ui{Claves}, pulsa \ui{Activar todos}. Sin ningún buscador activo, BridgeAI responderá «No hay ningún buscador listo en FreeLLMAPI» cuando intente buscar en la web.
+\end{consejo}
+
+\subsection{Paso 3: comprobar que las claves funcionan}
+En la lista de claves, cada proveedor muestra un indicador de estado:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\itshape}lX@{}}
+\toprule
+\textbf{Estado} & \textbf{Significado} \\
+\midrule
+correcto & La clave ha funcionado. \\
+limitado & Se ha alcanzado un límite; vuelve a funcionar cuando se reinicie la cuota. \\
+no válido & El proveedor rechaza la clave: está mal copiada, revocada o la cuenta no está activa. \\
+error & Fallo temporal o del proveedor. \\
+sin comprobar & Aún no ha atendido ninguna petición (algunos proveedores no permiten comprobarla sin gastar cuota). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\vspace{-0.6em}
+Pulsa \ui{Comprobar todo} (o \ui{Comprobar ahora} en un proveedor) para revisarlas. Un filtro permite ver solo las \emph{Correctos}, \emph{Con problemas} o \emph{Deshabilitados}. Como prueba final, abre \ui{Entorno de pruebas}, elige un modelo y escribe «Hola»: si responde, todo el recorrido funciona.
+
+\subsection{Paso 4: activar y desactivar modelos}
+Al añadir una clave, el catálogo de modelos de ese proveedor se incorpora a FreeLLMAPI. En \ui{Modelos \flecha{} Modelos de chat} verás la lista, con \textbf{puntuaciones} de inteligencia, velocidad y fiabilidad, el contexto, el límite de peticiones y marcas como \emph{Visión} (acepta imágenes) y \emph{Herramientas} (admite llamadas a herramientas).
+
+\begin{itemize}
+  \item La columna \ui{Activo} es un interruptor por modelo. Un modelo desactivado nunca se usa.
+  \item \ui{Activar todos} y \ui{Desactivar todos} actúan sobre los modelos que se muestran (puedes filtrar con el buscador antes).
+  \item Cuando cambies algo, aparece \emph{Cambios sin guardar}: pulsa \ui{Guardar cambios}.
+  \item Los modelos de proveedores sin clave aparecen ocultos hasta que añadas la clave.
+\end{itemize}
+
+\begin{aviso}[Qué modelos conviene activar]
+BridgeAI usa herramientas (buscar en internet, leer archivos, ejecutar código, verificar referencias). Los modelos pequeños suelen usarlas mal. Mantén activados los que tengan la marca \emph{Herramientas} y un buen nivel de inteligencia, y desactiva los muy pequeños. Si ves que un modelo falla con las herramientas, desactívalo o elige otro en el selector de BridgeAI.
+\end{aviso}
+
+\subsection{Paso 5: el orden de respaldo (cadenas)}
+Cuando eliges \textbf{Automático}, FreeLLMAPI prueba los modelos de la \emph{cadena de respaldo} de arriba abajo: usa el primero que tenga clave sana y cuota libre, y si falla o está limitado, pasa al siguiente.
+
+\textbf{Estrategia de enrutamiento.} En la parte superior de \ui{Modelos de chat} eliges cómo se ordena la cadena:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}X@{}}
+\toprule
+\textbf{Estrategia} & \textbf{Efecto} \\
+\midrule
+\ui{Manual} & Sigue exactamente el orden que arrastres. \\
+\ui{Equilibrado} & Prioriza la fiabilidad y reparte entre velocidad e inteligencia. Es un buen valor por defecto. \\
+\ui{El más inteligente} & Prefiere el modelo más capaz que siga funcionando. \\
+\ui{El más rápido} & Prefiere el más veloz. \\
+\ui{El más fiable} & Maximiza la tasa de éxito. \\
+\ui{Personalizado} & Pesos propios de fiabilidad, velocidad e inteligencia con controles deslizantes. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\vspace{-0.6em}
+En modo \ui{Manual} puedes \textbf{arrastrar} los modelos para reordenarlos (o escribir la posición). En los demás modos el orden se recalcula con el tráfico real.
+
+\textbf{Cadenas con nombre.} En \ui{Cadenas de reserva} puedes crear cadenas propias, por ejemplo una de modelos de código o una de modelos con visión:
+\begin{enumerate}[label=\arabic*.]
+  \item Escribe un nombre (hasta 20 caracteres: letras, dígitos, guiones y guiones bajos) y pulsa \ui{Crear}. Con \ui{Empezar vacía} la cadena no tiene modelos y los nuevos del catálogo no se añaden solos; sin marcar, empieza como copia de la predeterminada.
+  \item Pulsa \ui{Activar} para editarla en la tabla de abajo: activa los modelos que quieras y ordénalos. Guarda los cambios.
+  \item Cada cadena se puede invocar como \texttt{auto:\emph{nombre}}, y aparecerá en el selector de modelos de BridgeAI bajo «Cadena de respaldo propia».
+\end{enumerate}
+Una cadena sin ningún modelo activado produce un error («la cadena activa no tiene modelos habilitados»), no usa todo el catálogo.
+
+\subsection{Paso 6: elegir el modelo en BridgeAI}
+En BridgeAI, el selector de modelo está \textbf{abajo a la derecha}, junto al cuadro de escritura. Ofrece:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}X@{}}
+\toprule
+\textbf{Opción} & \textbf{Qué hace} \\
+\midrule
+\ui{Automático} & FreeLLMAPI elige el mejor modelo disponible según tu cadena activa. Es lo recomendable. \\
+\ui{Automático $\cdot$ rápido} (\texttt{auto:fast}) & Prioriza la velocidad. \\
+\ui{Automático $\cdot$ programación} (\texttt{auto:coding}) & Prioriza modelos de código. \\
+\ui{Cadena de respaldo propia} & Tus cadenas con nombre (\texttt{auto:\emph{nombre}}). \\
+\ui{Modelos conectados} & Cualquier modelo concreto (hay un buscador). Fijar uno evita el cambio automático, pero si ese modelo se queda sin cuota, la petición falla. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Buscadores web}
+La búsqueda en internet de BridgeAI usa los motores que haya activos en el panel (\ui{Modelos \flecha{} Búsqueda}). Se prueban por orden de prioridad y, cuando uno agota sus créditos gratuitos, pasa el siguiente. \textbf{Parallel} y \textbf{Keenable} no necesitan clave; otros motores del catálogo sí, y se añaden en \ui{Claves} como cualquier otro proveedor. Puedes desactivar la búsqueda desde \menu{Instrucciones y ajustes \flecha{} Internet} en BridgeAI.
+
+\subsection{La clave unificada}
+En \ui{Claves \flecha{} Clave de API unificada} el panel muestra una clave tipo \texttt{freellmapi-\ldots} y la dirección base \texttt{http://localhost:3001/v1}. Sirve para conectar otras aplicaciones compatibles con OpenAI. \textbf{BridgeAI la lee sola al iniciar sesión: no tienes que copiarla.} No la compartas.
+
+\subsection{Límites, cuotas y el indicador de consumo}
+\begin{itemize}
+  \item \textbf{En BridgeAI}, arriba a la derecha, ves el modelo en uso y cuánto llevas gastado hoy frente a su límite diario. En automático es el último modelo que respondió. El anillo se pone \textbf{ámbar} al pasar del 80~\% y \textbf{rojo} al pasar del 95~\%.
+  \item Al pulsarlo se abre el detalle: \emph{Hoy} (peticiones y tokens frente a los límites, y el uso del minuto actual) y \emph{Mes} (tokens frente al presupuesto mensual y totales de los últimos 30 días).
+  \item \textbf{En el panel}, \ui{Analíticas} muestra peticiones, tokens, latencia, tasa de éxito y errores por proveedor y modelo; \ui{Claves \flecha{} Señales de cuota} muestra las cuotas que cada proveedor ha informado.
+  \item Cada petición lleva internamente qué proveedor y modelo respondieron; el panel lo enseña en el Entorno de pruebas y en los registros.
+\end{itemize}
+
+\begin{consejo}[Qué hacer si te quedas sin cuota]
+(1) Cambia a \ui{Automático}, que salta al siguiente modelo. (2) Añade más proveedores o una segunda clave. (3) Espera: la mayoría de los límites diarios se reinician a las 24 horas (los de Google, a medianoche hora del Pacífico). (4) Para tareas largas, reparte el trabajo en varios días.
+\end{consejo}
+
+\begin{nota}[Catálogo de modelos]
+FreeLLMAPI actualiza solo su catálogo de modelos desde freellmapi.co. En la versión gratuita, los modelos nuevos llegan unos 30 días después que en la versión de pago, y los límites pueden variar. Si un modelo desaparece o cambia de comportamiento, es normal en las capas gratuitas.
+\end{nota}
+
+% =================== 5. USO ===================
+\section{Uso de BridgeAI}
+\label{sec:uso}
+
+\subsection{Conversar}
+Escribe en el cuadro inferior y pulsa \textbf{Enter}. \textbf{Shift+Enter} añade una línea nueva. La respuesta aparece en directo, con formato, tablas y bloques de código con botón de copiar. Puedes detenerla a medias, volver a generarla con el botón de flecha circular bajo la respuesta y editar un mensaje tuyo anterior con el icono del lápiz (se rehace la respuesta desde ahí). Los chats se pueden renombrar, borrar y buscar en la barra lateral.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Atajo} & \textbf{Acción} \\
+\midrule
+Enter & Enviar \\
+Shift+Enter & Nueva línea \\
+Ctrl+Shift+O & Nuevo chat \\
+Esc & Cerrar menús y paneles \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Qué puedes pedirle}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}X@{}}
+\toprule
+\textbf{Quieres\ldots} & \textbf{Cómo} \\
+\midrule
+Información actual & Pregunta sin más: busca en internet y cita las fuentes. Se desactiva en \emph{Ajustes \flecha{} Internet}. \\
+Leer una web o un PDF en línea & Pega el enlace en el mensaje. \\
+Analizar una imagen & Clip de adjuntar, pegar con Ctrl+V o arrastrar a la ventana. Se reduce a 1600~px antes de enviarse. Necesita un modelo con visión. \\
+Trabajar con archivos de tu PC & Icono de carpeta junto al clip (véase abajo). \\
+Una página, gráfico o dibujo & «Hazme un diagrama de\ldots». Aparece una tarjeta \ui{Abrir} que muestra el resultado en un panel lateral. \\
+Cálculos exactos y análisis de datos & Pega los datos o pídele que los lea de un archivo: ejecuta código y te enseña el código y el resultado. \\
+Cambiar el estilo de respuesta & Selector de estilo, junto al de modelo. \\
+Que recuerde algo & «Recuerda que prefiero\ldots». \\
+Guardar la conversación & Icono de descarga junto al título del chat. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Carpetas con acceso}
+BridgeAI solo puede ver las carpetas que le autorices. Al principio no hay ninguna. En \menu{Instrucciones y ajustes \flecha{} Carpetas con acceso} (o con el icono de carpeta junto al clip) pega la ruta de cada carpeta. Tiene acceso a todo lo que haya dentro, a cualquier profundidad, y a nada fuera.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}X>{\raggedright\arraybackslash}p{3.1cm}@{}}
+\toprule
+\textbf{Acción} & \textbf{Qué hace} & \textbf{¿Pide permiso?} \\
+\midrule
+Listar y buscar & Ve el contenido de carpetas y busca por nombre o por texto. & No \\
+Leer & Lee archivos de texto y PDF con texto (los PDF escaneados no se leen). & No \\
+Crear o editar & Crea o modifica archivos. & Sí, con vista previa de los cambios \\
+Crear carpeta, mover, renombrar & Reorganiza archivos. & Sí \\
+Borrar & Envía a la Papelera de reciclaje (nunca borra de forma definitiva). & Sí \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{aviso}
+Lo que el modelo lee de tus archivos se envía al proveedor que responda. \textbf{No autorices carpetas con información privada}, datos personales ni manuscritos confidenciales, y nunca le des contraseñas.
+\end{aviso}
+
+\subsection{Internet}
+BridgeAI puede buscar en la web y abrir páginas y PDF en línea, citando las fuentes. Trata el texto de las páginas como información, no como órdenes. Nunca se conecta a direcciones locales o privadas (tu router, el panel de FreeLLMAPI\ldots), aunque la página lo intente. Se apaga en \menu{Instrucciones y ajustes \flecha{} Internet}.
+
+\subsection{Artefactos, edición y exportación}
+Cuando una respuesta incluye una página HTML, un SVG o un documento Markdown largo, aparece una tarjeta con su título. \ui{Abrir} muestra un panel lateral con \emph{Vista previa} o \emph{Código}, y botones para \emph{Copiar} y \emph{Descargar}. La vista previa está aislada: no puede leer tus chats. Puedes ensanchar el panel arrastrando su borde y cerrarlo con Esc.
+
+El icono de descarga junto al título del chat guarda la conversación como Markdown (\texttt{.md}) o la copia. Las imágenes aparecen como «[imagen adjunta]».
+
+\subsection{Estilos de respuesta}
+Junto al selector de modelo hay un selector de estilo que cambia la forma de responder en todos los chats: \emph{Normal}, \emph{Conciso} (breve y directo), \emph{Explicativo} (paso a paso, con ejemplos y resumen), \emph{Formal} (registro profesional, trato de usted) o \emph{Personalizado} (tus propias indicaciones, hasta 4000 caracteres).
+
+\subsection{Instrucciones fijas y memoria}
+En \emph{Instrucciones y ajustes} puedes escribir unas \textbf{instrucciones fijas} que el modelo recibe en todos los chats (tu área, el tono, el estilo de cita\ldots).
+
+La \textbf{memoria} permite que recuerde datos entre conversaciones. Se lista y se borra en \emph{Instrucciones y ajustes \flecha{} Memoria}: cada recuerdo tiene una cruz y hay un botón \emph{Borrar toda la memoria} (se pulsa dos veces). Un interruptor la desactiva sin borrarla. Admite hasta 200 recuerdos y no guarda nada que parezca una clave o contraseña. Se almacena en tu ordenador.
+
+\subsection{Ejecución de código}
+Para cálculos exactos, estadística o fechas, el modelo puede ejecutar JavaScript y te muestra el código y la salida en una tarjeta. Se ejecuta aislado en tu navegador, sin red ni acceso a tus archivos, con un máximo de 10 segundos. Se puede desactivar en \emph{Instrucciones y ajustes \flecha{} Ejecución de código}.
+
+\subsection{Habilidades}
+Las habilidades son guías especializadas que el modelo carga solo cuando la petición encaja (por ejemplo, al pedir una revisión sistemática). En \emph{Instrucciones y ajustes \flecha{} Habilidades} puedes activarlas y desactivarlas, y crear las tuyas con \emph{+ Nueva habilidad}. Las incluidas son:
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{10.0cm}@{}}
+\toprule
+\textbf{Habilidad} & \textbf{Para qué sirve} \\
+\midrule
+\endhead
+Revisión bibliográfica & Estado de la cuestión sobre un tema, con búsqueda en bases científicas, síntesis por temas y referencias verificadas. \\
+Revisión sistemática (PRISMA) & Pregunta PICO, registro de búsqueda reproducible, cribado con recuentos y diagrama PRISMA 2020. \\
+Tabla de evidencias & Comparar varios artículos en una tabla (diseño, muestra, resultados, limitaciones) con cita literal y página. \\
+Comprobar una afirmación & Evidencia a favor y en contra de una afirmación científica, valorando su calidad. \\
+Análisis de datos & Limpiar, describir y explorar datos (CSV, tablas) con cifras calculadas con código. \\
+Análisis estadístico & Elegir y aplicar pruebas, comprobar supuestos, tamaños del efecto e intervalos de confianza. \\
+Metodología y diseño de estudios & Pregunta de investigación, diseño, muestra, sesgos, ética, preregistro y guías de reporte. \\
+Redacción científica & Artículos, TFG/TFM, resúmenes, títulos y cartas con estructura IMRaD. \\
+Redacción y traducción académica & Traducir español/inglés, parafrasear citando, unificar terminología y corregir estilo. \\
+Respuesta a revisores & Carta punto por punto a revisores y editores, con los cambios del manuscrito. \\
+Revisión de código de investigación & Detectar errores y mejorar la reproducibilidad de scripts y cuadernos. \\
+Artefactos HTML y SVG & Figuras, diagramas (por ejemplo, flujo PRISMA), tablas interactivas y presentaciones. \\
+Tutoría académica paso a paso & Explicar conceptos, resolver ejercicios y preparar exámenes adaptándose a tu nivel. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{Apariencia e idioma}
+\label{sec:apariencia}
+En \menu{Instrucciones y ajustes \flecha{} Apariencia} eliges tema e idioma. Al pulsar un tema se ve al instante; \ui{Guardar} lo confirma y \ui{Cancelar} vuelve al anterior. El idioma (español o inglés) cambia la interfaz y las instrucciones que recibe el modelo.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Tema} & \textbf{Modo} & \textbf{Fondo} & \textbf{Acento} \\
+\midrule
+Blueberry (predeterminado) & Oscuro & \texttt{\#262936} & \texttt{\#93b4d7} \\
+Matcha Raspberry & Claro & \texttt{\#e3e3d5} & \texttt{\#6a6f34} \\
+Peach Tart & Claro & \texttt{\#f6e8da} & \texttt{\#ffb181} \\
+Berries \& Cream & Oscuro & \texttt{\#2a2a35} & \texttt{\#b98391} \\
+Raspberry Licorice & Oscuro & \texttt{\#161016} & \texttt{\#c1416b} \\
+Lime Wasabi & Oscuro & \texttt{\#222a04} & \texttt{\#c0d725} \\
+Figs \& Honey & Oscuro & \texttt{\#4a1f2a} & \texttt{\#d4ae40} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Actualizaciones}
+Al entrar, BridgeAI comprueba en GitHub si hay una versión nueva (como mucho cada 6 horas). Si la hay, aparece un aviso y un punto en \emph{Instrucciones y ajustes}. En \menu{Ajustes \flecha{} Actualizaciones} ves la versión instalada, los cambios y el botón \ui{Actualizar ahora}: descarga la versión, reinicia su servidor y recarga la ventana. \textbf{Nunca toca} tus datos, registros ni conversaciones.
+
+Si instalaste desde el ZIP, el botón descarga el ZIP de la rama principal y sustituye los archivos del programa. Si algo falla, vuelve a pulsarlo o avisa al propietario.
+
+% =================== 6. ACADÉMICAS ===================
+\section{Funciones académicas}
+\label{sec:acad}
+
+\begin{nota}[En desarrollo]
+Esta sección describe las funciones científicas de BridgeAI de forma general. Algunas se están terminando y los nombres o el aspecto pueden variar entre versiones. Si algo no coincide con lo que ves, es normal: coméntalo al propietario.
+\end{nota}
+
+El principal riesgo de usar modelos gratuitos en investigación es que \textbf{inventan referencias}: los estudios publicados miden entre un 12~\% y un 90~\% de referencias falsas según el modelo, y los modelos pequeños están entre los peores. BridgeAI se diseña para que no te fíes de la memoria del modelo, sino de fuentes científicas reales.
+
+\subsection{Búsqueda científica y referencias verificadas}
+El modelo dispone de herramientas que consultan fuentes abiertas (OpenAlex, PubMed, Europe PMC, arXiv, Crossref, DataCite, DOAJ):
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}X@{}}
+\toprule
+\textbf{Herramienta} & \textbf{Qué hace} \\
+\midrule
+\texttt{search\_papers} & Busca artículos: título, autores, año, revista, DOI, resumen y enlace al PDF en acceso abierto. \\
+\texttt{get\_paper} & Ficha completa de un DOI, un PMID o un identificador de arXiv. \\
+\texttt{verify\_references} & Comprueba una lista de referencias una por una. \\
+\texttt{format\_citation} & Da formato APA 7, Vancouver, IEEE, Chicago o ISO 690, y exporta BibTeX y RIS. \\
+\texttt{check\_journal} & Indica si la revista figura en DOAJ. Es una señal, no un veredicto. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Cada referencia comprobada recibe una etiqueta:
+
+\begin{center}
+\begin{tabular}{@{}>{\bfseries}ll@{}}
+\toprule
+Etiqueta & Significado \\
+\midrule
+verificada & Existe y los datos coinciden. \\
+datos distintos & Existe, pero el año, los autores o el título no coinciden con lo escrito. \\
+no encontrada & No aparece en las fuentes: sospecha de referencia inventada. \\
+retractada & El artículo ha sido retractado. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La aplicación puede además revisar automáticamente, al terminar cada respuesta, los DOI y referencias que haya escrito el modelo y marcarlos en el propio texto. Las instrucciones del modo académico piden que cada afirmación lleve su fuente (o que se diga «no he encontrado fuente») y que los cálculos se hagan con ejecución de código.
+
+\subsection{Confidencialidad, registro y declaración de uso}
+Están previstas, entre otras, estas funciones:
+\begin{itemize}
+  \item \textbf{Modo confidencial} por chat: usa solo los modelos que marques como de confianza y desactiva internet y la memoria.
+  \item \textbf{Avisos} si un documento parece un manuscrito en revisión por pares o si el texto contiene datos personales (DNI/NIE, correos, teléfonos).
+  \item \textbf{Registro} de qué modelo respondió, cuándo y qué fuentes se consultaron, y exportación con bibliografía en el estilo elegido.
+  \item \textbf{Generador de declaración de uso de IA} (español e inglés) para revistas, TFG/TFM o trabajos de clase.
+  \item \textbf{Fórmulas} matemáticas y químicas bien representadas.
+\end{itemize}
+
+\subsection{Buenas prácticas académicas}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{Verifica siempre las referencias.} Nunca cites un artículo que no hayas localizado por su DOI o en una base de datos. Una referencia «verificada» confirma que existe, no que diga lo que el modelo afirma: lee la fuente.
+  \item \textbf{Declara el uso de IA.} Revistas y universidades (ICMJE, COPE, guías de la Comisión Europea) exigen declararlo, y tú sigues siendo responsable del contenido.
+  \item \textbf{No subas manuscritos confidenciales.} En concreto, los que estés revisando por pares: las normas editoriales lo prohíben.
+  \item \textbf{Cuida los datos personales y sensibles} (pacientes, participantes, datos sin anonimizar). Los proveedores gratuitos pueden registrar lo que envías, y algunos lo usan para entrenar.
+  \item \textbf{Contrasta lo importante.} Los modelos gratuitos se equivocan más que los de pago, sobre todo en cifras, fechas y citas literales.
+  \item \textbf{Distingue correlación y causalidad} y pide siempre el tipo de estudio y el nivel de incertidumbre.
+\end{enumerate}
+
+% =================== 7. PRIVACIDAD ===================
+\section{Privacidad y seguridad}
+\label{sec:priv}
+
+\subsection{Qué sale de tu ordenador}
+\begin{itemize}
+  \item \textbf{Hacia el proveedor que responde} (Groq, Google, OpenRouter\ldots): tus mensajes, las imágenes adjuntas y lo que el modelo lea de tus archivos, de la memoria o de internet para responder.
+  \item \textbf{Hacia buscadores y páginas web}: las consultas de búsqueda y las direcciones que se abran.
+  \item \textbf{Hacia bases científicas abiertas}: las consultas de bibliografía y los DOI que se comprueben (sin tu correo, salvo que lo añadas en los ajustes).
+  \item \textbf{Hacia GitHub}: la comprobación de actualizaciones, y la instalación inicial hacia GitHub y nodejs.org.
+  \item \textbf{Hacia freellmapi.co}: FreeLLMAPI sincroniza su catálogo de modelos; según su documentación, ese servidor no ve tus mensajes, completados ni claves.
+\end{itemize}
+
+\subsection{Qué se queda en tu ordenador}
+\begin{itemize}
+  \item La carpeta \fichero{data\bs} de BridgeAI: memoria, carpetas autorizadas, habilidades propias. No se sube a ningún sitio.
+  \item Las \textbf{claves de proveedores} y tus \textbf{conversaciones}: en la base de datos de FreeLLMAPI (\pApi). Las claves se guardan \textbf{cifradas} con una clave generada en tu instalación.
+  \item La sesión y la clave unificada: solo entre la ventana, el servidor local y FreeLLMAPI. Los servidores solo escuchan en \texttt{127.0.0.1}, es decir, no son accesibles desde otros dispositivos de tu red.
+\end{itemize}
+
+\subsection{Recomendaciones}
+\begin{itemize}
+  \item No autorices carpetas con información privada y no escribas contraseñas en el chat.
+  \item Las capas gratuitas ofrecen menos garantías que las de pago. Para información sensible usa solo proveedores cuyas condiciones hayas leído.
+  \item No compartas la carpeta de FreeLLMAPI ni su archivo \fichero{.env}: contienen la clave de cifrado de tus claves.
+  \item BridgeAI protege el acceso a tus archivos con comprobaciones de origen y no deja que otras páginas abiertas en tu navegador accedan a sus funciones locales.
+\end{itemize}
+
+% =================== 8. PROBLEMAS ===================
+\section{Solución de problemas}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{9.4cm}@{}}
+\toprule
+\textbf{Problema} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+Windows muestra «Windows protegió su PC» & \ui{Más información} \flecha{} \ui{Ejecutar de todas formas} (ver sección~\ref{sec:instalacion}). \\
+El instalador acaba con \texttt{ERROR:} y un mensaje & Vuelve a ejecutar \ui{Instalar BridgeAI.cmd}: retoma lo que falte. Si persiste, copia el mensaje y repórtalo. \\
+«La descarga de Node.js no coincide con su suma de comprobación» & La descarga se corrompió o algo la interceptó (antivirus, red de empresa). Reintenta; prueba con otra red. \\
+«No encuentro Node.js 22 para Windows» o errores de descarga & Falta conexión o se bloquea nodejs.org o GitHub. Comprueba internet, cortafuegos o VPN y reintenta. \\
+«\texttt{npm install} ha fallado» & Fallo de red o de espacio en disco. Reintenta; revisa que haya espacio libre. \\
+«No encuentro Node 22» al abrir la aplicación & Ejecuta de nuevo \ui{Instalar BridgeAI.cmd}, o comprueba que hay una carpeta \texttt{node-v22.*} en \pNode. \\
+«FreeLLMAPI no ha arrancado» & Mira \fichero{logs\bs freellmapi.err.log}. Suele faltar compilar el servidor o usarse una versión de Node equivocada: ejecuta el instalador. \\
+«El chat no ha arrancado» & Mira \fichero{logs\bs freechat.err.log}. Puede haber otro programa usando el puerto 3010: ejecuta \fichero{stop.ps1} y vuelve a abrir. \\
+No responde ningún modelo o da error de cuota & Añade o revisa claves en el panel (\ui{Claves}), activa modelos (\ui{Modelos}) y mira el consumo arriba a la derecha. Prueba con \ui{Automático}. \\
+Responde, pero ignora las herramientas o falla al buscar y leer archivos & Elige otro modelo en el selector, o \ui{Automático}. Los modelos pequeños manejan mal las herramientas. \\
+«No hay ningún buscador listo» & Activa \textbf{Parallel} o \textbf{Keenable} en el panel (sección~\ref{sec:modelos}). \\
+La sesión caduca o pide contraseña & Entra con el correo y la contraseña del panel de FreeLLMAPI. \\
+No encuentra un archivo & Comprueba que su carpeta está en \emph{Carpetas con acceso}: fuera de ellas no ve nada. \\
+Algo se queda colgado & Ejecuta \fichero{stop.ps1} y abre de nuevo con el acceso directo. \\
+La actualización dice que hay archivos modificados & Solo ocurre en instalaciones con git: avisa al propietario. \\
+Las imágenes no se analizan & El modelo elegido no tiene visión. Prueba \ui{Automático} u otro con la marca \emph{Visión}. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{Cómo reportar un fallo}
+Para que el propietario pueda ayudarte, envíale:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{Qué hacías} y qué esperabas que pasara, con el texto exacto de cualquier error.
+  \item Una \textbf{captura de pantalla} de la ventana de BridgeAI (o de la ventana negra del instalador).
+  \item El \textbf{contenido de la carpeta} \fichero{logs} de BridgeAI (comprímela en un ZIP): \fichero{freellmapi.log}, \fichero{freellmapi.err.log}, \fichero{freechat.log}, \fichero{freechat.err.log} y los de \texttt{npm} si existen.
+  \item La versión de Windows, el navegador que usas y, si lo sabes, qué proveedores tienes configurados.
+\end{enumerate}
+
+\begin{aviso}
+Antes de enviar capturas o registros, comprueba que no se vea ninguna \textbf{clave de API}, tu contraseña ni datos de tus chats. No hagas capturas de la pestaña \ui{Claves} con las claves visibles.
+\end{aviso}
+
+% =================== 9. DESINSTALAR ===================
+\section{Desinstalar}
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Cierra la ventana de BridgeAI y ejecuta \fichero{stop.ps1} desde la carpeta de BridgeAI para parar los servidores.
+  \item Elimina los \textbf{accesos directos} \ui{BridgeAI} del escritorio y del menú Inicio.
+  \item Borra la \textbf{carpeta de BridgeAI} (la que descomprimiste).
+  \item Borra \pApi. \textbf{Cuidado}: ahí están tus claves de proveedores y tus conversaciones. Si quieres conservar los chats, expórtalos antes a Markdown.
+  \item Borra \pNode (Node.js portátil), si no lo usas para otra cosa.
+\end{enumerate}
+
+Como el instalador no instala nada en el sistema (no hay entradas en \emph{Aplicaciones}), no hay nada más que quitar. Las claves de los proveedores siguen vigentes en sus webs: si dejas de usarlas, puedes revocarlas desde la cuenta de cada proveedor.
+
+\vspace{1.5cm}
+\begin{center}
+\bridgelogo{0.03}\\[0.6em]
+{\sffamily\small\color{gray} BridgeAI --- Guía de usuario --- diciembre de 2026}
+\end{center}
+
+\end{document}
