@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createConfigStore, runTool, ToolError, TOOLS } from './tools.mjs';
 import { createFeatures, handleFeatures } from './features.mjs';
 import { L, withLang } from './lang.mjs';
+import { createUpdater } from './update.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
