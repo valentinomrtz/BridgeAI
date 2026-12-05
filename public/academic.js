@@ -375,7 +375,11 @@
   // Parece una referencia bibliográfica: año, autores con iniciales o "et al." y varias partes.
   const YEAR = /\b(19|20)\d{2}\b/;
   const AUTHOR = /(\bet al\b|^[A-ZÁÉÍÓÚÑ][\p{L}'’-]+,?\s(?:[A-Z]\.?\s?-?){1,3}[,.]|^(?:[A-ZÁÉÍÓÚÑ][\p{L}'’-]+\s){1,3}[A-Z]{1,3}[,.]|^[A-ZÁÉÍÓÚÑ][\p{L}'’-]+,\s[A-Z][\p{L}.]*[,.\s])/u;
+  // Las citas dentro del texto, como «(LeCun et al., 2015)», no son referencias: se quitan antes de mirar.
+  // El año de APA «(2015).» no lleva letras y se conserva.
+  const INTEXT = /\([^()]*\p{L}[^()]*\b(?:19|20)\d{2}[a-z]?\)/gu;
   function looksLikeRef(s) {
+    s = s.replace(INTEXT, ' ').trim();
     return s.length >= 40 && s.length <= 700 && YEAR.test(s) && AUTHOR.test(s) && (s.match(/[.]/g) || []).length >= 2;
   }
 

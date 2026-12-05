@@ -14,7 +14,7 @@
   function renderMath(src, display) {
     const tex = unesc(src).replace(/\s*\n\s*/g, ' ').trim();
     if (window.katex && typeof window.katex.renderToString === 'function') {
-      try { return window.katex.renderToString(tex, { displayMode: display, throwOnError: false, trust: false, strict: 'ignore' }); }
+      try { return window.katex.renderToString(tex, { displayMode: display, throwOnError: false, trust: false, strict: 'ignore' }).replace(/\n/g, ' '); }
       catch { /* cae al código fuente */ }
     }
     return `<code>${src}</code>`;
