@@ -42,3 +42,6 @@ div.acad-refline { padding: 6px 12px; }
 .academic-settings { display: flex; flex-direction: column; gap: 10px; }
 .academic-settings:empty { display: none; }
 .acad-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-dim); }
+
+/* Marca de afirmación sin fuente: [sin fuente] / [no source] */
+.acad-nosrc { font-size: 0.8em; padding: 0 5px; margin: 0 2px; border-radius: 4px; border: 1px dashed var(--border); color: var(--muted, #888); background: rgba(128, 128, 128, 0.12); white-space: nowrap; }

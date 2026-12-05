@@ -111,7 +111,7 @@
   \node[anchor=west,text=white] at ([xshift=7.2cm,yshift=-5.2cm]current page.north west)
      {\fontfamily{lmr}\selectfont\fontsize{44}{48}\selectfont\bfseries BridgeAI};
   \node[anchor=west,text=bbAccent] at ([xshift=7.3cm,yshift=-6.5cm]current page.north west)
-     {\sffamily\large Chat de escritorio para modelos gratuitos};
+     {\sffamily\large Asistente de investigación académica con modelos gratuitos};
 \end{tikzpicture}
 \vspace*{9.2cm}
 
@@ -188,8 +188,8 @@ No hace falta instalar Node.js ni Git por tu cuenta, y no se necesitan permisos 
 \subsection{Pasos}
 \begin{enumerate}[label=\textbf{\arabic*.}]
   \item \textbf{Descarga el ZIP} de BridgeAI (el propietario te habrá pasado el enlace).
-  \item \textbf{Descomprímelo} en una carpeta que vayas a conservar, por ejemplo dentro de \emph{Documentos}. Esa carpeta será la de la aplicación; no la borres después.
-  \item Abre la carpeta y haz \textbf{doble clic en} \ui{Instalar BridgeAI.cmd}.
+  \item \textbf{Descomprímelo} donde quieras (por ejemplo, en \emph{Descargas}): clic derecho \textrightarrow{} \ui{Extraer todo}. El instalador copia BridgeAI a \pApp, así que al terminar puedes borrar la carpeta descomprimida y el ZIP.
+  \item Abre la carpeta \fichero{BridgeAI} que se ha creado y haz \textbf{doble clic en} \ui{Instalar BridgeAI.cmd}. Junto a él están \fichero{LEEME.txt} (resumen rápido) y esta guía en PDF.
   \item Si aparece el aviso azul de Windows, sigue la nota de abajo.
   \item Se abre una ventana negra con el progreso. \textbf{No la cierres} hasta que ponga \emph{«BridgeAI está instalado»} y pida pulsar Enter.
   \item Al terminar se abren BridgeAI y el panel de FreeLLMAPI (\url{http://localhost:3001}) en Chrome. Continúa en la sección~\ref{sec:primer}.
@@ -203,7 +203,7 @@ Windows puede mostrar «\emph{Windows protegió su PC}» porque el archivo viene
 Tarda unos minutos la primera vez (depende de tu conexión; cuenta con unos 5 a 15 minutos). Hace esto, en orden:
 \begin{enumerate}[label=\arabic*.]
   \item \textbf{Node.js 22 portátil}: lo descarga de nodejs.org, comprueba su suma SHA-256 y lo deja en \pNode. No se instala nada en el sistema.
-  \item \textbf{BridgeAI}: usa la carpeta desde la que lo ejecutas e instala sus dependencias (lector de PDF).
+  \item \textbf{BridgeAI}: lo copia a \pApp{} (si ya existía, actualiza el programa sin tocar tus datos) e instala sus dependencias (lector de PDF).
   \item \textbf{FreeLLMAPI}: lo descarga en \pApi, instala sus dependencias, compila el servidor y el panel, y crea su archivo \fichero{.env} con una clave de cifrado nueva.
   \item \textbf{Accesos directos}: crea \ui{BridgeAI} en el escritorio y en el menú Inicio.
   \item \textbf{Arranque}: inicia BridgeAI y abre el panel de FreeLLMAPI.
@@ -219,7 +219,7 @@ El instalador se puede ejecutar otra vez sin riesgo: solo hace lo que falte y nu
 \toprule
 \textbf{Ubicación} & \textbf{Contenido} \\
 \midrule
-La carpeta de BridgeAI (donde descomprimiste el ZIP) & La aplicación. Dentro: \fichero{data\bs} (tu memoria, carpetas autorizadas y habilidades propias) y \fichero{logs\bs} (registros). \\
+\pApp & La aplicación. Dentro: \fichero{data\bs} (tu memoria, carpetas autorizadas y habilidades propias) y \fichero{logs\bs} (registros). \\
 \pApi & FreeLLMAPI: base de datos con tus claves cifradas y tus conversaciones. \\
 \pNode & Node.js 22 portátil. \\
 Escritorio y menú Inicio & Accesos directos \ui{BridgeAI}. \\
@@ -726,7 +726,7 @@ Antes de enviar capturas o registros, comprueba que no se vea ninguna \textbf{cl
 \begin{enumerate}[label=\textbf{\arabic*.}]
   \item Cierra la ventana de BridgeAI y ejecuta \fichero{stop.ps1} desde la carpeta de BridgeAI para parar los servidores.
   \item Elimina los \textbf{accesos directos} \ui{BridgeAI} del escritorio y del menú Inicio.
-  \item Borra la \textbf{carpeta de BridgeAI} (la que descomprimiste).
+  \item Borra la \textbf{carpeta de BridgeAI} (\pApp).
   \item Borra \pApi. \textbf{Cuidado}: ahí están tus claves de proveedores y tus conversaciones. Si quieres conservar los chats, expórtalos antes a Markdown.
   \item Borra \pNode (Node.js portátil), si no lo usas para otra cosa.
 \end{enumerate}

@@ -473,14 +473,14 @@ const KEY_RE = /^[A-Za-z0-9_-]{8,128}$/;
 export function createAcademic({ dataDir }) {
   mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, 'academic.json');
-  let settings = { email: '', openalex_key: '' };
+  let settings = { email: '', openalex_key: '', citation_style: 'apa' };
   try { settings = { ...settings, ...JSON.parse(readFileSync(file, 'utf8')) }; } catch { /* primera vez */ }
 
   const email = () => (EMAIL_RE.test(settings.email || '') ? settings.email : '');
   const queryGap = () => (email() ? 500 : 1000);
 
   function view() {
-    return { email: settings.email || '', has_openalex_key: !!settings.openalex_key, sources: ALLOWED_HOSTS.filter((h) => !h.startsWith('data.')) };
+    return { email: settings.email || '', has_openalex_key: !!settings.openalex_key, citation_style: settings.citation_style || 'apa', sources: ALLOWED_HOSTS.filter((h) => !h.startsWith('data.')) };
   }
   function update(body) {
     const next = { ...settings };
@@ -493,6 +493,11 @@ export function createAcademic({ dataDir }) {
       const k = String(body.openalex_key || '').trim();
       if (k && !KEY_RE.test(k)) throw new ToolError(L('La clave de OpenAlex no es válida.', 'The OpenAlex key is not valid.'));
       next.openalex_key = k;
+    }
+    if (body.citation_style !== undefined) {
+      const c = String(body.citation_style || '');
+      if (!['apa', 'vancouver', 'ieee', 'chicago', 'iso690'].includes(c)) throw new ToolError(L('Estilo de cita no válido.', 'Invalid citation style.'));
+      next.citation_style = c;
     }
     settings = next;
     writeAtomic(file, JSON.stringify(settings, null, 2));
