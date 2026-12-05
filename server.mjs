@@ -74,6 +74,9 @@ async function serveStatic(req, res) {
 const store = createConfigStore(join(dirname(fileURLToPath(import.meta.url)), 'data'));
 // Habilidades y memoria: rutas /bridge/skills* y /bridge/memory*, y herramientas use_skill y memory.
 const features = createFeatures({ builtinDir: join(dirname(fileURLToPath(import.meta.url)), 'skills'), dataDir: join(dirname(fileURLToPath(import.meta.url)), 'data') });
+// Actualizaciones desde GitHub: /bridge/update.
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const updater = createUpdater({ root: ROOT_DIR, dataDir: join(ROOT_DIR, 'data'), logDir: join(ROOT_DIR, 'logs') });
 Object.assign(TOOLS, features.tools);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
@@ -134,6 +137,7 @@ async function bridgeInner(req, res) {
       const result = await runTool(store, name, args, mode === 'preview' ? 'preview' : 'run');
       return sendJson(res, 200, { result });
     }
+    if (await updater.handle(req, (status, body) => (sendJson(res, status, body), true), server)) return;
     if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     sendJson(res, 404, { error: L('No encontrado', 'Not found') });
   } catch (err) {
@@ -153,6 +157,11 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res);
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`BridgeAI en http://127.0.0.1:${PORT} -> ${UPSTREAM.origin}`);
+// Tras una actualización, el servidor anterior tarda un momento en soltar el puerto.
+let listenTries = 0;
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE' && ++listenTries <= 40) return setTimeout(() => server.listen(PORT, '127.0.0.1'), 250);
+  throw err;
 });
+server.on('listening', () => console.log(`BridgeAI en http://127.0.0.1:${PORT} -> ${UPSTREAM.origin}`));
+server.listen(PORT, '127.0.0.1');

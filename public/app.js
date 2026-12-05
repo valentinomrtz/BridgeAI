@@ -171,6 +171,7 @@
     loadModels();
     loadFolders();
     BridgeFeatures.init({ token: () => state.token, toast });
+    BridgeUpdate.init({ token: () => state.token, toast });
     if (!usageReady) {
       usageReady = true;
       BridgeUsage.init({ token: () => state.token, getCurrent: currentModel });
@@ -1040,6 +1041,7 @@
     $('settings-error').textContent = '';
     renderFolderDraft();
     BridgeFeatures.onSettingsOpen();
+    BridgeUpdate.onSettingsOpen();
     $('settings').classList.remove('hidden');
     (focusFolders ? $('folder-input') : $('system-prompt')).focus();
   }
