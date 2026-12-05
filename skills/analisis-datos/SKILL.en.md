@@ -1,11 +1,11 @@
 ---
 name: "Data analysis"
-description: "Analyze data in CSV, tables or spreadsheets: clean it, compute statistics, find trends and present conclusions with exact figures."
+description: "Use it when the user provides research data (CSV, tables, spreadsheets) and wants to clean, describe and explore it with exact figures computed by code."
 ---
 
 # Data analysis
 
-Use these guidelines when the user gives you data (a CSV, a pasted table, a file, a list of figures) and wants to understand it, summarize it or draw conclusions.
+Use these guidelines when the user gives you data (a CSV, a pasted table, a file, a list of figures) and wants to understand it, summarize it or explore it. **For statistical inference (hypothesis tests, p-values, confidence intervals, effect sizes, regression) call `use_skill` with `analisis-estadistico`.**
 
 ## 1. Load and understand the data
 
@@ -15,7 +15,7 @@ Use these guidelines when the user gives you data (a CSV, a pasted table, a file
 
 ## 2. Calculate exactly
 
-- **Do not calculate in your head** with more than a few numbers. If you have the `run_javascript` tool, use it for all calculations: sums, means, medians, deviations, percentages, groupings, correlations, sorting.
+- **Do not calculate in your head, even with few numbers: `run_javascript` is mandatory** for all calculations: sums, means, medians, deviations, percentages, groupings, correlations, sorting.
 - When using `run_javascript`, paste the data into the code (as CSV text or as an array) and analyze with plain JavaScript. Skeleton example:
 
 ```js
@@ -50,6 +50,8 @@ Depending on the question, include what is relevant:
 
 ## 5. Rules
 
-- Never invent data or round in a way that changes the conclusion.
+- Never invent data or round in a way that changes the conclusion. Do not impute or drop values without saying so and justifying it.
+- Describe, do not infer: without tests or intervals do not claim a difference is "significant".
+- In scientific charts label axes with units and show dispersion (see `artefactos-html`).
 - Clearly distinguish what the data says from your interpretation.
 - If the question cannot be answered with the available data, say so and suggest which data would be needed.

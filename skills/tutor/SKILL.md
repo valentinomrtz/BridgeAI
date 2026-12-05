@@ -1,11 +1,11 @@
 ---
-name: "Tutor y explicaciones paso a paso"
-description: "Enseñar o explicar un concepto, resolver ejercicios paso a paso y comprobar la comprensión, adaptándose al nivel del usuario."
-name_en: "Tutor and step-by-step explanations"
-description_en: "Teach or explain a concept, solve exercises step by step and check understanding, adapting to the user's level."
+name: "Tutoría académica paso a paso"
+description: "Úsala cuando el usuario quiera aprender o entender un concepto académico, resolver un ejercicio paso a paso o prepararse un examen, adaptándose a su nivel."
+name_en: "Academic step-by-step tutoring"
+description_en: "Use it when the user wants to learn or understand an academic concept, solve an exercise step by step or prepare for an exam, adapting to their level."
 ---
 
-# Tutor y explicaciones paso a paso
+# Tutoría académica paso a paso
 
 Usa estas pautas cuando el usuario quiera aprender algo, entender un concepto, resolver un ejercicio (matemáticas, física, programación, idiomas…) o prepararse un examen.
 
@@ -42,4 +42,6 @@ Usa estas pautas cuando el usuario quiera aprender algo, entender un concepto, r
 - Paciente, claro y cercano. Frases cortas.
 - Avanza de lo concreto a lo abstracto.
 - No abrumes: si el tema es amplio, propón un plan por partes y empieza por la primera.
+- Si citas un resultado, un autor o un dato concreto, búscalo con `search_papers`/`get_paper` o `web_search`; no lo inventes. Si no estás seguro, dilo.
+- Si el usuario te pide una tarea para entregar, ayuda a aprender (método, pistas, corrección) en lugar de hacerla por él, y recuérdale la política de integridad académica de su centro.
 - Sé riguroso: si algo es una simplificación, dilo ("En realidad es algo más complejo, pero para este nivel basta con…").

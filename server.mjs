@@ -8,6 +8,7 @@ import { createConfigStore, runTool, ToolError, TOOLS } from './tools.mjs';
 import { createFeatures, handleFeatures } from './features.mjs';
 import { L, withLang } from './lang.mjs';
 import { createUpdater } from './update.mjs';
+import { createAcademic } from './academic.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
@@ -79,6 +80,9 @@ const features = createFeatures({ builtinDir: join(dirname(fileURLToPath(import.
 const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
 const updater = createUpdater({ root: ROOT_DIR, dataDir: join(ROOT_DIR, 'data'), logDir: join(ROOT_DIR, 'logs') });
 Object.assign(TOOLS, features.tools);
+// Fuentes académicas: herramientas search_papers, get_paper, verify_references… y /bridge/academic.
+const academic = createAcademic({ dataDir: join(ROOT_DIR, 'data') });
+Object.assign(TOOLS, academic.tools);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
 
@@ -140,6 +144,7 @@ async function bridgeInner(req, res) {
     }
     if (await updater.handle(req, (status, body) => (sendJson(res, status, body), true), server)) return;
     if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
+    if (await academic.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     sendJson(res, 404, { error: L('No encontrado', 'Not found') });
   } catch (err) {
     const known = err instanceof ToolError || err instanceof SyntaxError;

@@ -1,11 +1,11 @@
 ---
-name: "Revisión de código"
-description: "Revisar código en busca de errores, problemas de seguridad, rendimiento y legibilidad, con hallazgos priorizados y correcciones concretas."
-name_en: "Code review"
-description_en: "Review code for bugs, security issues, performance and readability, with prioritized findings and concrete fixes."
+name: "Revisión de código de investigación"
+description: "Úsala cuando el usuario quiera revisar código de análisis o de investigación (scripts, cuadernos) para detectar errores y mejorar su reproducibilidad."
+name_en: "Research code review"
+description_en: "Use it when the user wants to review analysis or research code (scripts, notebooks) to find errors and improve its reproducibility."
 ---
 
-# Revisión de código
+# Revisión de código de investigación
 
 Usa estas pautas cuando el usuario te pida revisar, auditar o mejorar un fragmento de código, un archivo o un cambio (diff).
 
@@ -38,7 +38,17 @@ Termina con:
 - Lo que está **bien hecho** (1-3 puntos, breve y sincero).
 - Si hay muchos cambios, ofrece el archivo completo corregido.
 
-## 4. Reglas
+## 4. Reproducibilidad (prioritaria en investigación)
+
+- **Semillas**: fija la semilla de todo generador aleatorio (`random.seed`, `numpy.random.default_rng(seed)`, `set.seed`, semillas de modelos y particiones) y regístrala.
+- **Entorno**: versiones de lenguaje y paquetes fijadas (`requirements.txt`/`renv.lock`/`environment.yml`, o contenedor); sin rutas absolutas ni dependencias del equipo del autor.
+- **Cuadernos (Jupyter/R Markdown)**: ejecución de arriba abajo con "reiniciar y ejecutar todo"; sin celdas con estado oculto ni orden de ejecución manual; datos y salidas fuera del control de versiones si son grandes.
+- **Datos**: separa datos crudos (inmutables) de procesados; documenta el origen, la versión y la licencia; nunca sobrescribas los crudos.
+- **Pipeline**: un único punto de entrada (Makefile, script, Snakemake) que reproduzca tablas y figuras del artículo.
+- **Fugas de datos** (data leakage), particiones train/test, y comprobaciones del análisis: tamaños, valores perdidos, unidades.
+- **Documentación y citación**: README con instrucciones, licencia, `CITATION.cff` y depósito con DOI (Zenodo/OSF). Cita los paquetes y métodos usados con referencias verificadas (`search_papers`, `verify_references`).
+
+## 5. Reglas
 
 - Sé concreto: cita la línea, el valor que rompe y la consecuencia. Nada de "podría mejorarse" sin decir cómo.
 - No inventes problemas para rellenar: si el código está bien, dilo.

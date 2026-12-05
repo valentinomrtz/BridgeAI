@@ -117,9 +117,24 @@ try {
     # ---------------------------------------------------------------- 2. BridgeAI
     Step 'BridgeAI'
     $here = if ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { $null }
-    if ($here -and (Test-Path (Join-Path $here 'server.mjs')) -and (Test-Path (Join-Path $here 'launch.ps1'))) {
+    $isPackage = $here -and (Test-Path (Join-Path $here 'server.mjs')) -and (Test-Path (Join-Path $here 'launch.ps1'))
+    if ($isPackage -and ((Test-Path (Join-Path $here '.git')) -or ((Resolve-Path $here).Path -eq $DefaultHome))) {
         $AppDir = $here
         Ok "Uso esta carpeta: $AppDir"
+    } elseif ($isPackage -and -not (Test-Path (Join-Path $DefaultHome '.git'))) {
+        # Paquete descomprimido (p. ej. en Descargas): se copia a su sitio fijo para poder borrar el ZIP.
+        # Los datos del usuario (data\) se conservan; solo se actualiza data\version.json.
+        $AppDir = $DefaultHome
+        Info "Copiando BridgeAI a $AppDir..."
+        New-Item -ItemType Directory -Force $AppDir | Out-Null
+        Get-ChildItem -LiteralPath $here -Force | Where-Object { $_.Name -ne 'data' -and $_.Name -ne 'node_modules' } |
+            Copy-Item -Destination $AppDir -Recurse -Force
+        $ver = Join-Path $here 'data\version.json'
+        if (Test-Path $ver) {
+            New-Item -ItemType Directory -Force (Join-Path $AppDir 'data') | Out-Null
+            Copy-Item -LiteralPath $ver -Destination (Join-Path $AppDir 'data\version.json') -Force
+        }
+        Ok "Instalado en $AppDir. Ya puedes borrar la carpeta descomprimida."
     } elseif (Test-Path (Join-Path $DefaultHome 'server.mjs')) {
         $AppDir = $DefaultHome
         Ok "Ya está: $AppDir (para ponerlo al día usa Ajustes -> Actualizaciones)"
@@ -225,7 +240,13 @@ try {
     # ---------------------------------------------------------------- 5. Arrancar
     Step 'Arrancando BridgeAI'
     & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $AppDir 'launch.ps1')
-    Start-Process 'http://localhost:3001'
+    # El panel de modelos y claves, en Chrome si está instalado.
+    $chrome = @(
+        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+        "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($chrome) { Start-Process -FilePath $chrome -ArgumentList 'http://localhost:3001' } else { Start-Process 'http://localhost:3001' }
 
     Write-Host ''
     Write-Host '  BridgeAI está instalado.' -ForegroundColor Green

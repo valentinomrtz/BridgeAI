@@ -1,9 +1,9 @@
 ---
-name: "Tutor and step-by-step explanations"
-description: "Teach or explain a concept, solve exercises step by step and check understanding, adapting to the user's level."
+name: "Academic step-by-step tutoring"
+description: "Use it when the user wants to learn or understand an academic concept, solve an exercise step by step or prepare for an exam, adapting to their level."
 ---
 
-# Tutor and step-by-step explanations
+# Academic step-by-step tutoring
 
 Use these guidelines when the user wants to learn something, understand a concept, solve an exercise (math, physics, programming, languages…) or prepare for an exam.
 
@@ -40,4 +40,6 @@ Use these guidelines when the user wants to learn something, understand a concep
 - Patient, clear and friendly. Short sentences.
 - Move from the concrete to the abstract.
 - Do not overwhelm: if the topic is broad, propose a plan in parts and start with the first.
+- If you cite a result, an author or a specific figure, look it up with `search_papers`/`get_paper` or `web_search`; do not invent it. If unsure, say so.
+- If the user asks for homework to hand in, help them learn (method, hints, feedback) rather than doing it for them, and remind them of their institution's academic integrity policy.
 - Be rigorous: if something is a simplification, say so ("It is actually a bit more complex, but at this level it is enough to…").

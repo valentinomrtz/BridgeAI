@@ -65,11 +65,14 @@ if (-not (Test-Url "$ChatUrl/freechat-health")) {
 }
 
 # 3. Ventana tipo app
+# Chrome primero; Edge solo si no hay Chrome. El panel de FreeLLMAPI que se abre desde la app
+# ("Ver todo en el panel") sale en este mismo navegador.
 $browsers = @(
-    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
-    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
 )
 $browser = $browsers | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($browser) {
