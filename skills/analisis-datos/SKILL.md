@@ -1,13 +1,13 @@
 ---
 name: "Análisis de datos"
-description: "Analizar datos en CSV, tablas u hojas de cálculo: limpiar, calcular estadísticas, encontrar tendencias y presentar conclusiones con cifras exactas."
+description: "Úsala cuando el usuario aporte datos de investigación (CSV, tablas, hojas de cálculo) y quiera limpiarlos, describirlos y explorarlos con cifras exactas calculadas con código."
 name_en: "Data analysis"
-description_en: "Analyze data in CSV, tables or spreadsheets: clean it, compute statistics, find trends and present conclusions with exact figures."
+description_en: "Use it when the user provides research data (CSV, tables, spreadsheets) and wants to clean, describe and explore it with exact figures computed by code."
 ---
 
 # Análisis de datos
 
-Usa estas pautas cuando el usuario te dé datos (un CSV, una tabla pegada, un archivo, una lista de cifras) y quiera entenderlos, resumirlos o sacar conclusiones.
+Usa estas pautas cuando el usuario te dé datos (un CSV, una tabla pegada, un archivo, una lista de cifras) y quiera entenderlos, resumirlos o explorarlos. **Para inferencia estadística (contrastes de hipótesis, p-valores, intervalos de confianza, tamaños del efecto, regresión) usa `use_skill` con `analisis-estadistico`.**
 
 ## 1. Cargar y entender los datos
 
@@ -17,7 +17,7 @@ Usa estas pautas cuando el usuario te dé datos (un CSV, una tabla pegada, un ar
 
 ## 2. Calcular con exactitud
 
-- **No hagas cálculos de cabeza** con más de unos pocos números. Si tienes la herramienta `run_javascript`, úsala para todos los cálculos: sumas, medias, medianas, desviaciones, porcentajes, agrupaciones, correlaciones, ordenaciones.
+- **No hagas cálculos de cabeza, ni siquiera con pocos números: `run_javascript` es obligatorio** para todos los cálculos: sumas, medias, medianas, desviaciones, porcentajes, agrupaciones, correlaciones, ordenaciones.
 - Al usar `run_javascript`, pega los datos dentro del código (como texto CSV o como array) y analiza con JavaScript puro. Ejemplo de esqueleto:
 
 ```js
@@ -52,6 +52,8 @@ Según la pregunta, incluye lo pertinente:
 
 ## 5. Reglas
 
-- Nunca inventes datos ni redondees de forma que cambie la conclusión.
+- Nunca inventes datos ni redondees de forma que cambie la conclusión. No imputes ni elimines valores sin decirlo y justificarlo.
+- Describe, no infieras: sin pruebas ni intervalos no afirmes que una diferencia es "significativa".
+- En gráficos científicos rotula ejes con unidades y muestra la dispersión (ver `artefactos-html`).
 - Distingue claramente entre lo que dicen los datos y tu interpretación.
 - Si la pregunta no se puede responder con los datos disponibles, dilo y sugiere qué dato haría falta.

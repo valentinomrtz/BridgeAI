@@ -1,9 +1,9 @@
 ---
-name: "Code review"
-description: "Review code for bugs, security issues, performance and readability, with prioritized findings and concrete fixes."
+name: "Research code review"
+description: "Use it when the user wants to review analysis or research code (scripts, notebooks) to find errors and improve its reproducibility."
 ---
 
-# Code review
+# Research code review
 
 Use these guidelines when the user asks you to review, audit or improve a piece of code, a file or a change (diff).
 
@@ -36,7 +36,17 @@ End with:
 - What is **done well** (1-3 points, brief and honest).
 - If there are many changes, offer the complete corrected file.
 
-## 4. Rules
+## 4. Reproducibility (a priority in research)
+
+- **Seeds**: fix the seed of every random generator (`random.seed`, `numpy.random.default_rng(seed)`, `set.seed`, model and split seeds) and record it.
+- **Environment**: pinned language and package versions (`requirements.txt`/`renv.lock`/`environment.yml`, or a container); no absolute paths or dependencies on the author's machine.
+- **Notebooks (Jupyter/R Markdown)**: runs top to bottom with "restart and run all"; no hidden state or manual execution order; large data and outputs outside version control.
+- **Data**: separate raw (immutable) from processed data; document origin, version and licence; never overwrite raw data.
+- **Pipeline**: a single entry point (Makefile, script, Snakemake) that reproduces the paper's tables and figures.
+- **Data leakage**, train/test splits, and sanity checks: sizes, missing values, units.
+- **Documentation and citation**: README with instructions, licence, `CITATION.cff` and a deposit with a DOI (Zenodo/OSF). Cite the packages and methods used with verified references (`search_papers`, `verify_references`).
+
+## 5. Rules
 
 - Be concrete: cite the line, the value that breaks it and the consequence. No "could be improved" without saying how.
 - Do not invent problems to fill space: if the code is fine, say so.
