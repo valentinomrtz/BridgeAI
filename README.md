@@ -283,7 +283,7 @@ Todo lo que BridgeAI guarda en tu equipo está en `data/`, que no se sube al rep
 
 ## Requisitos
 
-- Windows con Edge o Chrome (la ventana tipo app usa su modo `--app`).
+- Windows con Chrome (recomendado) o Edge. La ventana de BridgeAI y el panel de FreeLLMAPI se abren en Chrome; Edge solo se usa si no hay Chrome.
 - [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) instalado en `%USERPROFILE%\freellmapi`, compilado (`npm run build`: servidor y panel), con su `.env` y una cuenta creada en su panel. El instalador lo deja preparado.
 - Node.js 22 portátil en `%USERPROFILE%\.node22\node-v22.*-win-x64` (FreeLLMAPI no admite Node 25 o superior). `launch.ps1` usa la versión 22 más reciente que encuentre ahí. El instalador lo deja preparado.
 

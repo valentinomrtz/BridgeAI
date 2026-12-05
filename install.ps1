@@ -225,7 +225,13 @@ try {
     # ---------------------------------------------------------------- 5. Arrancar
     Step 'Arrancando BridgeAI'
     & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $AppDir 'launch.ps1')
-    Start-Process 'http://localhost:3001'
+    # El panel de modelos y claves, en Chrome si está instalado.
+    $chrome = @(
+        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+        "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($chrome) { Start-Process -FilePath $chrome -ArgumentList 'http://localhost:3001' } else { Start-Process 'http://localhost:3001' }
 
     Write-Host ''
     Write-Host '  BridgeAI está instalado.' -ForegroundColor Green
