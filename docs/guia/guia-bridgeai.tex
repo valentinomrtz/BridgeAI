@@ -590,10 +590,6 @@ Si instalaste desde el ZIP, el botón descarga el ZIP de la rama principal y sus
 \section{Funciones académicas}
 \label{sec:acad}
 
-\begin{nota}[En desarrollo]
-Esta sección describe las funciones científicas de BridgeAI de forma general. Algunas se están terminando y los nombres o el aspecto pueden variar entre versiones. Si algo no coincide con lo que ves, es normal: coméntalo al propietario.
-\end{nota}
-
 El principal riesgo de usar modelos gratuitos en investigación es que \textbf{inventan referencias}: los estudios publicados miden entre un 12~\% y un 90~\% de referencias falsas según el modelo, y los modelos pequeños están entre los peores. BridgeAI se diseña para que no te fíes de la memoria del modelo, sino de fuentes científicas reales.
 
 \subsection{Búsqueda científica y referencias verificadas}
@@ -630,15 +626,25 @@ retractada & El artículo ha sido retractado. \\
 
 La aplicación puede además revisar automáticamente, al terminar cada respuesta, los DOI y referencias que haya escrito el modelo y marcarlos en el propio texto. Las instrucciones del modo académico piden que cada afirmación lleve su fuente (o que se diga «no he encontrado fuente») y que los cálculos se hagan con ejecución de código.
 
-\subsection{Confidencialidad, registro y declaración de uso}
-Están previstas, entre otras, estas funciones:
+\subsection{Estilo de cita y marcas}
+En \ui{Ajustes} eliges el estilo de cita (APA~7, Vancouver, IEEE, Chicago o ISO~690). Lo que el modelo afirma sin fuente aparece marcado como \ui{[sin fuente]}. Al leer un PDF, cada página lleva la marca \texttt{[p.~N]} para citar la página, y la herramienta \texttt{verify\_quote} comprueba que una cita literal aparece de verdad en el documento.
+
+\subsection{Confidencialidad y datos personales}
 \begin{itemize}
-  \item \textbf{Modo confidencial} por chat: usa solo los modelos que marques como de confianza y desactiva internet y la memoria.
-  \item \textbf{Avisos} si un documento parece un manuscrito en revisión por pares o si el texto contiene datos personales (DNI/NIE, correos, teléfonos).
-  \item \textbf{Registro} de qué modelo respondió, cuándo y qué fuentes se consultaron, y exportación con bibliografía en el estilo elegido.
-  \item \textbf{Generador de declaración de uso de IA} (español e inglés) para revistas, TFG/TFM o trabajos de clase.
-  \item \textbf{Fórmulas} matemáticas y químicas bien representadas.
+  \item \textbf{Modo confidencial}: botón del candado junto al cuadro de texto. En ese chat solo se usan los modelos que marques como de confianza (en \ui{Ajustes} \textrightarrow{} \ui{Privacidad}), y se desactivan internet y la memoria.
+  \item \textbf{Tabla de proveedores}: en \ui{Ajustes} \textrightarrow{} \ui{Privacidad} ves qué hace cada proveedor gratuito con tus datos, con la fecha de comprobación. Es orientativa: las condiciones cambian.
+  \item \textbf{Manuscrito en revisión}: si el texto lo parece, o lo marcas en el menú del candado, BridgeAI te recuerda la norma ICMJE y pide confirmación antes de enviar.
+  \item \textbf{Datos personales}: antes de enviar busca DNI/NIE, correos, teléfonos, IBAN y números de historia clínica, y te deja enviar, seudonimizar (\texttt{[PERSONA\_1]}, \texttt{[EMAIL\_1]}\ldots) o cancelar.
 \end{itemize}
+
+\subsection{Registro, exportación y declaración de uso}
+Cada respuesta guarda qué modelo respondió, cuándo y qué fuentes se consultaron. Desde el botón de descarga de la cabecera del chat puedes:
+\begin{itemize}
+  \item exportar el chat con las fuentes consultadas y la bibliografía en tu estilo;
+  \item descargar el registro en JSON para reproducir el trabajo;
+  \item abrir el \textbf{generador de declaración de uso de IA} (revista, TFG/TFM/tesis o trabajo de clase, en español o inglés), que también indica cómo citar la IA en APA y MLA.
+\end{itemize}
+Las fórmulas matemáticas y químicas (\verb|$...$|, \verb|$$...$$|, \verb|\ce{...}|) se ven correctamente, incluso sin conexión.
 
 \subsection{Buenas prácticas académicas}
 \begin{enumerate}[label=\textbf{\arabic*.}]
