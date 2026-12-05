@@ -1,0 +1,58 @@
+/* Habilidades, memoria, estilos y ejecución de código (features.js).
+   Solo variables del tema: funciona con cualquier tema de color. */
+
+/* Selector de estilo, junto al de modelo */
+.style-picker { position: relative; }
+.style-btn { display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px; border-radius: 9px; color: var(--text-faint); font-size: 13px; max-width: 160px; }
+.style-btn:hover { background: var(--bg-hover); color: var(--text); }
+.style-btn.on { color: var(--accent); }
+.style-btn svg { width: 17px; height: 17px; flex: none; }
+.style-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.style-btn span:empty { display: none; }
+.style-menu { width: 300px; padding: 0 6px 6px; overflow-y: auto; }
+.fx-style-custom { margin: 6px 4px 2px; width: auto; min-height: 80px; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; outline: none; }
+.fx-style-custom:focus { border-color: var(--accent); }
+
+/* Ajustes */
+.features-settings { display: flex; flex-direction: column; gap: 10px; }
+.features-settings:empty { display: none; }
+.fx-list { display: flex; flex-direction: column; gap: 4px; }
+.fx-list.fx-off { opacity: .6; }
+.fx-row { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 6px 4px 6px 12px; font-size: 13px; }
+.fx-row.fx-off .fx-row-text { opacity: .55; }
+.fx-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fx-row-text span { color: var(--text); word-break: break-word; }
+.fx-row-text b { font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 6px; }
+.fx-row-text small { color: var(--text-faint); font-size: 12px; line-height: 1.35; }
+.fx-row .icon-btn { flex: none; width: 30px; height: 30px; }
+.fx-row .icon-btn svg { width: 16px; height: 16px; }
+.fx-row .icon-btn.fx-armed { color: var(--danger); background: var(--bg-hover); }
+.fx-switch { flex: none; }
+.fx-badge { font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--accent); border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; }
+.fx-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.btn.fx-danger { color: var(--danger); }
+#memory-add input { font-family: inherit; }
+.btn.fx-danger:hover { color: var(--danger); background: var(--bg-hover); }
+.fx-new { align-self: flex-start; }
+.fx-editor { display: flex; flex-direction: column; gap: 10px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+.fx-editor label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-dim); }
+.fx-editor input, .fx-editor textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; outline: none; }
+.fx-editor textarea { resize: vertical; min-height: 140px; font-family: var(--mono, monospace); font-size: 13px; }
+.fx-editor input:focus, .fx-editor textarea:focus { border-color: var(--accent); }
+
+/* Tarjeta de run_javascript */
+.fx-code-wrap { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.fx-code-label { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--text-faint); }
+.fx-code { margin: 0; font-family: var(--mono, monospace); font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; }
+
+/* Actualizaciones */
+.side-link { position: relative; }
+.upd-dot { position: absolute; left: 22px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg-side); }
+.upd-status { display: flex; flex-direction: column; gap: 4px; font-size: 14px; margin: 4px 0 10px; }
+.upd-mode { color: var(--text-faint); font-size: 13px; }
+.upd-ok { color: var(--text-dim); margin-top: 4px; }
+.upd-new { margin-top: 6px; font-weight: 500; color: var(--accent-text); }
+.upd-changes { margin: 2px 0 0; padding-left: 18px; color: var(--text-dim); max-height: 180px; overflow-y: auto; }
+.upd-changes li { margin: 2px 0; }
+.upd-changes li span { color: var(--text-faint); font-size: 12px; margin-left: 8px; }
+.upd-actions { display: flex; gap: 8px; flex-wrap: wrap; }

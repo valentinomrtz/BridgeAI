@@ -1,0 +1,243 @@
+/* Temas de color. Generado a partir de la paleta; el tema por defecto (Blueberry) vive en :root de style.css. */
+
+:root[data-theme="matcha"] {
+  color-scheme: light;
+  --bg: #e3e3d5;
+  --bg-side: #d7d7c7;
+  --bg-elev: #eeeee3;
+  --bg-hover: #cbcbb7;
+  --border: #b9b9a2;
+  --border-strong: #8f9068;
+  --accent: #6a6f34;
+  --accent-strong: #555a27;
+  --accent-ink: #f6f6ea;
+  --accent-text: #5a5f2a;
+  --accent-2: #ca848a;
+  --text: #22240e;
+  --text-dim: #4a4c33;
+  --text-faint: #68694e;
+  --user-bubble: #cfd0b6;
+  --danger: #a3333f;
+  --danger-bg: rgba(163, 51, 63, 0.08);
+  --danger-line: rgba(163, 51, 63, 0.3);
+  --ok: #2f7a4b;
+  --warn: #8a5a00;
+  --code-bg: #eeeee3;
+  --code-head: #e0e0d0;
+  --sel: rgba(106, 111, 52, 0.4);
+  --accent-soft: rgba(106, 111, 52, 0.1);
+  --tool-bg: rgba(238, 238, 227, .6);
+  --drop-bg: rgba(227, 227, 213, 0.88);
+  --overlay: rgba(40, 42, 20, .45);
+  --shadow: rgba(50, 52, 20, .22);
+  --shadow-soft: rgba(50, 52, 20, .1);
+  --diff-add-bg: rgba(60, 150, 90, .16);
+  --diff-add-fg: #1f5f37;
+  --diff-del-bg: rgba(200, 70, 70, .14);
+  --diff-del-fg: #8f2f2f;
+}
+
+:root[data-theme="melocoton"] {
+  color-scheme: light;
+  --bg: #f6e8da;
+  --bg-side: #ebd1bb;
+  --bg-elev: #fbf1e7;
+  --bg-hover: #e2c3a8;
+  --border: #d3b196;
+  --border-strong: #c79a78;
+  --accent: #ffb181;
+  --accent-strong: #ffc29b;
+  --accent-ink: #43200d;
+  --accent-text: #873c10;
+  --accent-2: #dfde9b;
+  --text: #3a2216;
+  --text-dim: #664535;
+  --text-faint: #85614d;
+  --user-bubble: #e8e4ae;
+  --danger: #b0322b;
+  --danger-bg: rgba(176, 50, 43, 0.08);
+  --danger-line: rgba(176, 50, 43, 0.3);
+  --ok: #2f7a4b;
+  --warn: #8a5a00;
+  --code-bg: #fbf1e7;
+  --code-head: #f0dcc9;
+  --sel: rgba(255, 177, 129, 0.4);
+  --accent-soft: rgba(255, 177, 129, 0.1);
+  --tool-bg: rgba(251, 241, 231, .65);
+  --drop-bg: rgba(246, 232, 218, 0.88);
+  --overlay: rgba(60, 35, 20, .45);
+  --shadow: rgba(90, 50, 25, .22);
+  --shadow-soft: rgba(90, 50, 25, .1);
+  --diff-add-bg: rgba(60, 150, 90, .16);
+  --diff-add-fg: #1f5f37;
+  --diff-del-bg: rgba(200, 70, 70, .14);
+  --diff-del-fg: #8f2f2f;
+}
+
+:root[data-theme="moras"] {
+  color-scheme: dark;
+  --bg: #2a2a35;
+  --bg-side: #22222b;
+  --bg-elev: #343440;
+  --bg-hover: #3e3e4c;
+  --border: #4a4a5a;
+  --border-strong: #626274;
+  --accent: #b98391;
+  --accent-strong: #cb9aa8;
+  --accent-ink: #22181c;
+  --accent-text: #c99aa7;
+  --accent-2: #e2e2da;
+  --text: #e2e2da;
+  --text-dim: #b4b4ba;
+  --text-faint: #8d8d99;
+  --user-bubble: #3d3646;
+  --danger: #f0a0a0;
+  --danger-bg: rgba(240, 160, 160, 0.08);
+  --danger-line: rgba(240, 160, 160, 0.3);
+  --ok: #8fd1a8;
+  --warn: #e3c07a;
+  --code-bg: #1e1e27;
+  --code-head: #25252f;
+  --sel: rgba(185, 131, 145, 0.35);
+  --accent-soft: rgba(185, 131, 145, 0.1);
+  --tool-bg: rgba(52, 52, 64, .5);
+  --drop-bg: rgba(42, 42, 53, 0.88);
+  --overlay: rgba(10, 10, 16, .62);
+  --shadow: rgba(0, 0, 0, .42);
+  --shadow-soft: rgba(0, 0, 0, .2);
+  --diff-add-bg: rgba(110, 190, 140, .14);
+  --diff-add-fg: #a8e0bd;
+  --diff-del-bg: rgba(229, 143, 143, .13);
+  --diff-del-fg: #f0b0b0;
+}
+
+:root[data-theme="regaliz"] {
+  color-scheme: dark;
+  --bg: #161016;
+  --bg-side: #0f0a0f;
+  --bg-elev: #221822;
+  --bg-hover: #2d202d;
+  --border: #3d2c3b;
+  --border-strong: #5a4058;
+  --accent: #c1416b;
+  --accent-strong: #b0365f;
+  --accent-ink: #fff4f7;
+  --accent-text: #e8789b;
+  --accent-2: #e8789b;
+  --text: #f1e6ec;
+  --text-dim: #b9a6b2;
+  --text-faint: #8b7685;
+  --user-bubble: #2e1a28;
+  --danger: #ff8f8f;
+  --danger-bg: rgba(255, 143, 143, 0.08);
+  --danger-line: rgba(255, 143, 143, 0.3);
+  --ok: #8fd1a8;
+  --warn: #e3c07a;
+  --code-bg: #0d080d;
+  --code-head: #1a111a;
+  --sel: rgba(193, 65, 107, 0.35);
+  --accent-soft: rgba(193, 65, 107, 0.1);
+  --tool-bg: rgba(34, 24, 34, .55);
+  --drop-bg: rgba(22, 16, 22, 0.88);
+  --overlay: rgba(4, 2, 4, .68);
+  --shadow: rgba(0, 0, 0, .55);
+  --shadow-soft: rgba(0, 0, 0, .3);
+  --diff-add-bg: rgba(110, 190, 140, .14);
+  --diff-add-fg: #a8e0bd;
+  --diff-del-bg: rgba(229, 143, 143, .13);
+  --diff-del-fg: #f0b0b0;
+}
+
+:root[data-theme="lima"] {
+  color-scheme: dark;
+  --bg: #222a04;
+  --bg-side: #1a2003;
+  --bg-elev: #2b3405;
+  --bg-hover: #36410a;
+  --border: #475410;
+  --border-strong: #667a1a;
+  --accent: #c0d725;
+  --accent-strong: #d0e84a;
+  --accent-ink: #1a2003;
+  --accent-text: #c0d725;
+  --accent-2: #c0d725;
+  --text: #f0f4d8;
+  --text-dim: #bcc596;
+  --text-faint: #8e9966;
+  --user-bubble: #34400a;
+  --danger: #ff9d8a;
+  --danger-bg: rgba(255, 157, 138, 0.08);
+  --danger-line: rgba(255, 157, 138, 0.3);
+  --ok: #8fd1a8;
+  --warn: #e3c07a;
+  --code-bg: #161c02;
+  --code-head: #1e2603;
+  --sel: rgba(192, 215, 37, 0.35);
+  --accent-soft: rgba(192, 215, 37, 0.1);
+  --tool-bg: rgba(43, 52, 5, .55);
+  --drop-bg: rgba(34, 42, 4, 0.88);
+  --overlay: rgba(8, 10, 1, .65);
+  --shadow: rgba(0, 0, 0, .5);
+  --shadow-soft: rgba(0, 0, 0, .25);
+  --diff-add-bg: rgba(110, 190, 140, .14);
+  --diff-add-fg: #a8e0bd;
+  --diff-del-bg: rgba(229, 143, 143, .13);
+  --diff-del-fg: #f0b0b0;
+}
+
+:root[data-theme="higos"] {
+  color-scheme: dark;
+  --bg: #4a1f2a;
+  --bg-side: #3b171f;
+  --bg-elev: #5c2935;
+  --bg-hover: #6a3341;
+  --border: #7d4857;
+  --border-strong: #9c6071;
+  --accent: #d4ae40;
+  --accent-strong: #e3c262;
+  --accent-ink: #2b1308;
+  --accent-text: #d4ae40;
+  --accent-2: #d4ae40;
+  --text: #fbf0dc;
+  --text-dim: #dcc4b8;
+  --text-faint: #b8978f;
+  --user-bubble: #5c2935;
+  --danger: #ffa3a3;
+  --danger-bg: rgba(255, 163, 163, 0.08);
+  --danger-line: rgba(255, 163, 163, 0.3);
+  --ok: #8fd1a8;
+  --warn: #e3c07a;
+  --code-bg: #35131c;
+  --code-head: #3f1923;
+  --sel: rgba(212, 174, 64, 0.35);
+  --accent-soft: rgba(212, 174, 64, 0.1);
+  --tool-bg: rgba(92, 41, 53, .5);
+  --drop-bg: rgba(74, 31, 42, 0.88);
+  --overlay: rgba(20, 5, 9, .65);
+  --shadow: rgba(0, 0, 0, .5);
+  --shadow-soft: rgba(0, 0, 0, .25);
+  --diff-add-bg: rgba(110, 190, 140, .14);
+  --diff-add-fg: #a8e0bd;
+  --diff-del-bg: rgba(229, 143, 143, .13);
+  --diff-del-fg: #f0b0b0;
+}
+
+/* ---------- Selector de tema (Ajustes > Apariencia) ---------- */
+.theme-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 4px 0 6px; }
+.theme-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 2px solid var(--border); border-radius: 12px; background: var(--bg-elev); color: var(--text); text-align: left; transition: border-color .15s, background .15s; }
+.theme-card:hover { background: var(--bg-hover); }
+.theme-card:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.theme-card.sel { border-color: var(--accent-text); background: var(--bg-hover); }
+.theme-prev { display: flex; height: 56px; border-radius: 7px; overflow: hidden; border: 1px solid rgba(128, 128, 128, .35); }
+.tp-side { width: 24%; flex: none; }
+.tp-main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 9px; }
+.tp-dot { width: 12px; height: 12px; border-radius: 50%; }
+.tp-line { height: 4px; width: 80%; border-radius: 2px; opacity: .85; }
+.tp-line.short { width: 50%; opacity: .5; }
+.theme-name { font-size: 12.5px; line-height: 1.25; padding: 0 2px 2px; }
+.theme-card.sel .theme-name::after { content: " ✓"; color: var(--accent-text); }
+
+/* Selector de idioma (Apariencia) */
+.lang-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 4px; font-size: 14px; color: var(--text); }
+.lang-row select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 14px; outline: none; cursor: pointer; min-width: 140px; }
+.lang-row select:focus { border-color: var(--accent); }

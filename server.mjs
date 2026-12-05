@@ -4,7 +4,10 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createConfigStore, runTool, ToolError } from './tools.mjs';
+import { createConfigStore, runTool, ToolError, TOOLS } from './tools.mjs';
+import { createFeatures, handleFeatures } from './features.mjs';
+import { L, withLang } from './lang.mjs';
+import { createUpdater } from './update.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
@@ -41,7 +44,8 @@ function proxy(req, res) {
     if (!res.headersSent) {
       res.writeHead(502, { 'Content-Type': 'application/json' });
     }
-    res.end(JSON.stringify({ error: { message: 'FreeLLMAPI no responde en ' + UPSTREAM.origin + '. ¿Está arrancado?', type: 'upstream_unreachable' } }));
+    const en = String(req.headers['x-bridgeai-lang'] || '').toLowerCase().startsWith('en');
+    res.end(JSON.stringify({ error: { message: en ? 'FreeLLMAPI is not responding at ' + UPSTREAM.origin + '. Is it running?' : 'FreeLLMAPI no responde en ' + UPSTREAM.origin + '. ¿Está arrancado?', type: 'upstream_unreachable' } }));
   });
   // Si el usuario pulsa "Detener", cortar también la petición al proveedor.
   res.on('close', () => { if (!res.writableEnded) upstreamReq.destroy(); });
@@ -58,15 +62,23 @@ async function serveStatic(req, res) {
     res.writeHead(200, {
       'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
+      // El sandbox de run_javascript: sin red ni nada que cargar de fuera.
+      ...(pathname === '/sandbox-worker.js' ? { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-eval'" } : {}),
     });
     res.end(body);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('No encontrado');
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
   }
 }
 
 // ---------- Herramientas de archivos (/bridge/*) ----------
 const store = createConfigStore(join(dirname(fileURLToPath(import.meta.url)), 'data'));
+// Habilidades y memoria: rutas /bridge/skills* y /bridge/memory*, y herramientas use_skill y memory.
+const features = createFeatures({ builtinDir: join(dirname(fileURLToPath(import.meta.url)), 'skills'), dataDir: join(dirname(fileURLToPath(import.meta.url)), 'data') });
+// Actualizaciones desde GitHub: /bridge/update.
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const updater = createUpdater({ root: ROOT_DIR, dataDir: join(ROOT_DIR, 'data'), logDir: join(ROOT_DIR, 'logs') });
+Object.assign(TOOLS, features.tools);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
 
@@ -79,19 +91,19 @@ function sendJson(res, status, body) {
 // puede usar las herramientas: ni otras webs abiertas en el navegador ni
 // dominios que apunten a 127.0.0.1 (DNS rebinding).
 async function authorize(req) {
-  if (!ALLOWED_HOSTS.has(req.headers.host || '')) return 'Host no permitido';
+  if (!ALLOWED_HOSTS.has(req.headers.host || '')) return L('Host no permitido', 'Host not allowed');
   const origin = req.headers.origin;
-  if (origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))) return 'Origen no permitido';
-  if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return 'Petición entre sitios no permitida';
+  if (origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))) return L('Origen no permitido', 'Origin not allowed');
+  if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return L('Petición entre sitios no permitida', 'Cross-site request not allowed');
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  if (!token) return 'Falta la sesión';
+  if (!token) return L('Falta la sesión', 'Missing session');
   if ((sessionCache.get(token) || 0) > Date.now()) return null;
   try {
     const r = await fetch(new URL('/api/auth/status', UPSTREAM), { headers: { Authorization: 'Bearer ' + token } });
     const s = await r.json();
-    if (!s.authenticated) return 'Sesión no válida';
+    if (!s.authenticated) return L('Sesión no válida', 'Invalid session');
   } catch {
-    return 'FreeLLMAPI no responde';
+    return L('FreeLLMAPI no responde', 'FreeLLMAPI is not responding');
   }
   sessionCache.set(token, Date.now() + 60_000);
   return null;
@@ -102,13 +114,17 @@ async function readBody(req, limit = 4 * 1024 * 1024) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > limit) throw new ToolError('Petición demasiado grande');
+    if (size > limit) throw new ToolError(L('Petición demasiado grande', 'Request too large'));
     chunks.push(c);
   }
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
 }
 
-async function bridge(req, res) {
+function bridge(req, res) {
+  return withLang(req.headers['x-bridgeai-lang'], () => bridgeInner(req, res));
+}
+
+async function bridgeInner(req, res) {
   const denied = await authorize(req);
   if (denied) return sendJson(res, 403, { error: denied });
   try {
@@ -122,12 +138,14 @@ async function bridge(req, res) {
       const result = await runTool(store, name, args, mode === 'preview' ? 'preview' : 'run');
       return sendJson(res, 200, { result });
     }
-    sendJson(res, 404, { error: 'No encontrado' });
+    if (await updater.handle(req, (status, body) => (sendJson(res, status, body), true), server)) return;
+    if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
+    sendJson(res, 404, { error: L('No encontrado', 'Not found') });
   } catch (err) {
     const known = err instanceof ToolError || err instanceof SyntaxError;
     const msg = known ? err.message
-      : err.code === 'EACCES' || err.code === 'EPERM' ? 'Windows ha denegado el acceso a ese archivo o carpeta.'
-      : err.code === 'EBUSY' ? 'El archivo está abierto o bloqueado por otro programa.'
+      : err.code === 'EACCES' || err.code === 'EPERM' ? L('Windows ha denegado el acceso a ese archivo o carpeta.', 'Windows denied access to that file or folder.')
+      : err.code === 'EBUSY' ? L('El archivo está abierto o bloqueado por otro programa.', 'The file is open or locked by another program.')
       : 'Error: ' + (err.message || String(err));
     sendJson(res, 400, { error: msg });
   }
@@ -140,6 +158,11 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res);
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`BridgeAI en http://127.0.0.1:${PORT} -> ${UPSTREAM.origin}`);
+// Tras una actualización, el servidor anterior tarda un momento en soltar el puerto.
+let listenTries = 0;
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE' && ++listenTries <= 40) return setTimeout(() => server.listen(PORT, '127.0.0.1'), 250);
+  throw err;
 });
+server.on('listening', () => console.log(`BridgeAI en http://127.0.0.1:${PORT} -> ${UPSTREAM.origin}`));
+server.listen(PORT, '127.0.0.1');

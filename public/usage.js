@@ -8,9 +8,9 @@
   const TTL = 15_000;
 
   const $ = (id) => document.getElementById(id);
-  const fmt = (n) => (n == null ? '—' : n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Number(n).toLocaleString('es-ES'));
-  const PLATFORMS = { google: 'Google', groq: 'Groq', openrouter: 'OpenRouter', cerebras: 'Cerebras', mistral: 'Mistral', nvidia: 'NVIDIA', github: 'GitHub Models', cloudflare: 'Cloudflare', cohere: 'Cohere', sambanova: 'SambaNova', together: 'Together', huggingface: 'Hugging Face', custom: 'Personalizado' };
-  const platformName = (p) => PLATFORMS[p] || (p ? p.charAt(0).toUpperCase() + p.slice(1) : '');
+  const fmt = (n) => (n == null ? '—' : n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Number(n).toLocaleString(BridgeI18n.locale));
+  const PLATFORMS = { google: 'Google', groq: 'Groq', openrouter: 'OpenRouter', cerebras: 'Cerebras', mistral: 'Mistral', nvidia: 'NVIDIA', github: 'GitHub Models', cloudflare: 'Cloudflare', cohere: 'Cohere', sambanova: 'SambaNova', together: 'Together', huggingface: 'Hugging Face', custom: '' };
+  const platformName = (p) => (p === 'custom' ? t('usage.custom') : PLATFORMS[p]) || (p ? p.charAt(0).toUpperCase() + p.slice(1) : '');
 
   async function get(path) {
     const res = await fetch(path, { headers: { Authorization: 'Bearer ' + ctx.token() } });
@@ -118,19 +118,19 @@
     head.append(n, p);
     box.appendChild(head);
 
-    const today = section('Hoy');
-    if (i.rpd) today.appendChild(bar('Peticiones del día', i.rpd.used, i.rpd.limit));
-    else today.appendChild(bar('Peticiones (24 h)', i.dayRequests, null, 'Este modelo no publica un límite diario de peticiones.'));
-    today.appendChild(bar('Tokens (24 h)', i.dayTokens, i.tpdLimit));
-    if (i.rpm) today.appendChild(bar('Peticiones este minuto', i.rpm.used, i.rpm.limit));
-    if (i.tpm) today.appendChild(bar('Tokens este minuto', i.tpm.used, i.tpm.limit));
+    const today = section(t('usage.today'));
+    if (i.rpd) today.appendChild(bar(t('usage.reqDay'), i.rpd.used, i.rpd.limit));
+    else today.appendChild(bar(t('usage.req24'), i.dayRequests, null, t('usage.noDailyLimit')));
+    today.appendChild(bar(t('usage.tok24'), i.dayTokens, i.tpdLimit));
+    if (i.rpm) today.appendChild(bar(t('usage.reqMin'), i.rpm.used, i.rpm.limit));
+    if (i.tpm) today.appendChild(bar(t('usage.tokMin'), i.tpm.used, i.tpm.limit));
     box.appendChild(today);
 
-    const month = section('Mes');
-    if (i.monthBudget) month.appendChild(bar('Tokens del mes', i.monthUsed, i.monthBudget));
-    month.appendChild(bar('Últimos 30 días', i.monthRequests, null,
-      `${fmt(i.monthTokensIn)} tokens de entrada · ${fmt(i.monthTokensOut)} de salida` +
-      (i.monthCost >= 0.01 ? ` · en un servicio de pago te habría costado unos ${i.monthCost.toLocaleString('es-ES', { style: 'currency', currency: 'USD' })}` : '')));
+    const month = section(t('usage.month'));
+    if (i.monthBudget) month.appendChild(bar(t('usage.tokMonth'), i.monthUsed, i.monthBudget));
+    month.appendChild(bar(t('usage.last30'), i.monthRequests, null,
+      t('usage.tokensInOut', { i: fmt(i.monthTokensIn), o: fmt(i.monthTokensOut) }) +
+      (i.monthCost >= 0.01 ? ' · ' + t('usage.paidCost', { cost: i.monthCost.toLocaleString(BridgeI18n.locale, { style: 'currency', currency: 'USD' }) }) : '')));
     box.appendChild(month);
     return box;
   }
@@ -139,14 +139,14 @@
     const box = document.createElement('div');
     const head = document.createElement('div');
     head.className = 'u-head';
-    const n = document.createElement('div'); n.className = 'u-name'; n.textContent = 'Automático';
-    const p = document.createElement('div'); p.className = 'u-plat'; p.textContent = 'El router elige un modelo en cada mensaje. Estos son los que más has usado hoy:';
+    const n = document.createElement('div'); n.className = 'u-name'; n.textContent = t('model.auto');
+    const p = document.createElement('div'); p.className = 'u-plat'; p.textContent = t('usage.autoIntro');
     head.append(n, p);
     box.appendChild(head);
     const top = [...data.day].sort((a, b) => b.requests - a.requests).slice(0, 5);
-    const sec = section('Hoy');
+    const sec = section(t('usage.today'));
     if (!top.length) {
-      const e = document.createElement('div'); e.className = 'u-extra'; e.textContent = 'Aún no has usado ningún modelo hoy.';
+      const e = document.createElement('div'); e.className = 'u-extra'; e.textContent = t('usage.noneToday');
       sec.appendChild(e);
     }
     for (const r of top) {
@@ -167,24 +167,25 @@
     pill.classList.remove('hidden');
     const label = $('usage-label');
     if (!cur.modelId) {
-      label.textContent = 'Automático';
+      label.textContent = t('model.auto');
       $('usage-ring').innerHTML = ring(null);
-      pill.title = 'Consumo de los modelos';
+      pill.title = t('usage.pillAuto');
       return;
     }
     const i = info(data, cur.platform, cur.modelId);
     const f = i ? mainFraction(i) : null;
     $('usage-ring').innerHTML = ring(f);
     const short = (i?.name || cur.modelId).replace(/^.*\//, '');
-    label.textContent = i?.rpd ? `${short} · ${fmt(i.rpd.used)}/${fmt(i.rpd.limit)} hoy` : f != null ? `${short} · ${Math.round(f * 100)}%` : short;
-    pill.title = 'Consumo de ' + (i?.name || cur.modelId);
+    label.textContent = i?.rpd ? t('usage.pillRpd', { name: short, used: fmt(i.rpd.used), limit: fmt(i.rpd.limit) }) : f != null ? `${short} · ${Math.round(f * 100)}%` : short;
+    pill.title = t('usage.pillOf', { name: i?.name || cur.modelId });
   }
 
   async function openPopover() {
     const pop = $('usage-pop');
     if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
     const body = $('usage-body');
-    body.innerHTML = '<div class="u-extra">Cargando…</div>';
+    body.innerHTML = '<div class="u-extra"></div>';
+    body.firstChild.textContent = t('usage.loading');
     pop.classList.remove('hidden');
     try {
       const data = await load(true);
@@ -194,13 +195,13 @@
       if (i) body.appendChild(renderDetail(i));
       else if (cur.modelId) {
         const e = document.createElement('div'); e.className = 'u-extra';
-        e.textContent = 'Todavía no hay datos de consumo de ' + cur.modelId + '.';
+        e.textContent = t('usage.noData', { id: cur.modelId });
         body.appendChild(e);
       } else body.appendChild(renderAutoSummary(data));
       refresh(false);
     } catch (err) {
       body.innerHTML = '';
-      const e = document.createElement('div'); e.className = 'u-extra'; e.textContent = 'No se pudo leer el consumo: ' + err.message;
+      const e = document.createElement('div'); e.className = 'u-extra'; e.textContent = t('usage.readError', { msg: err.message });
       body.appendChild(e);
     }
   }
@@ -213,6 +214,12 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('usage-pop').classList.add('hidden'); });
     $('usage-open-panel').addEventListener('click', () => window.open('http://localhost:3001/analytics', '_blank'));
   }
+
+  document.addEventListener('bridgeai:lang', () => {
+    if (!ctx) return;
+    if (!$('usage-pop').classList.contains('hidden')) openPopover().then(openPopover); // recarga el detalle
+    refresh(false);
+  });
 
   window.BridgeUsage = { init, refresh };
 })();

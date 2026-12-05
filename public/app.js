@@ -11,11 +11,11 @@
   const SIDEBAR_KEY = 'bridgeai.sidebarCollapsed';
   const MAX_IMAGE_SIDE = 1600;
   const MAX_CONV_BYTES = 2 * 1024 * 1024; // límite del servidor por conversación
-  const BUILTIN_AUTOS = [
-    { id: 'auto', name: 'Automático', desc: 'El router elige el mejor modelo libre' },
-    { id: 'auto:fast', name: 'Automático · rápido', desc: 'Prioriza la velocidad' },
-    { id: 'auto:coding', name: 'Automático · programación', desc: 'Prioriza modelos de código' },
-  ];
+  const BUILTIN_AUTOS = ['auto', 'auto:fast', 'auto:coding'].map((id) => ({
+    id,
+    get name() { return t('model.' + id + '.name'); },
+    get desc() { return t('model.' + id + '.desc'); },
+  }));
 
   const state = {
     token: localStorage.getItem(TOKEN_KEY),
@@ -50,18 +50,19 @@
 
   async function api(path, opts = {}) {
     const headers = new Headers(opts.headers || {});
+    headers.set('X-BridgeAI-Lang', BridgeI18n.lang);
     if (state.token) headers.set('Authorization', 'Bearer ' + state.token);
     if (opts.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const res = await fetch(path, { ...opts, headers });
-    if (res.status === 401) { logout(true); throw new Error('Sesión caducada'); }
+    if (res.status === 401) { logout(true); throw new Error(t('err.sessionExpired')); }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error?.message || 'HTTP ' + res.status);
+    if (!res.ok) throw new Error(data?.error?.message || t('err.http', { n: res.status }));
     return data;
   }
 
   function autoTitle(messages) {
     const first = messages.find((m) => m.role === 'user' && m.content.trim());
-    if (!first) return messages.some((m) => m.images?.length) ? 'Imagen' : '';
+    if (!first) return messages.some((m) => m.images?.length) ? t('chat.imageTitle') : '';
     const line = first.content.trim().split('\n')[0].replace(/\s+/g, ' ');
     return line.length > 40 ? line.slice(0, 39).trimEnd() + '…' : line;
   }
@@ -102,8 +103,8 @@
 
   function greeting() {
     const h = new Date().getHours();
-    const g = h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
-    return g + '. ¿En qué te ayudo?';
+    const g = t(h < 6 ? 'greet.night' : h < 14 ? 'greet.morning' : h < 21 ? 'greet.afternoon' : 'greet.night');
+    return t('greet.full', { g });
   }
 
   // ---------- Sesión ----------
@@ -120,7 +121,7 @@
     localStorage.removeItem(TOKEN_KEY);
     state.controller?.abort();
     $('settings').classList.add('hidden');
-    showLogin(expired ? 'Tu sesión ha caducado. Vuelve a entrar.' : '');
+    showLogin(expired ? t('login.expired') : '');
   }
 
   $('login-form').addEventListener('submit', async (e) => {
@@ -131,17 +132,17 @@
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-BridgeAI-Lang': BridgeI18n.lang },
         body: JSON.stringify({ email: $('login-email').value.trim(), password: $('login-pass').value }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(res.status === 401 ? 'Email o contraseña incorrectos.' : data?.error?.message || 'No se pudo entrar.');
+      if (!res.ok) throw new Error(res.status === 401 ? t('login.badCredentials') : data?.error?.message || t('login.failed'));
       state.token = data.token;
       localStorage.setItem(TOKEN_KEY, data.token);
       $('login-pass').value = '';
       await boot();
     } catch (err) {
-      $('login-error').textContent = err.message.includes('fetch') ? 'No se puede conectar con FreeLLMAPI. ¿Está arrancado?' : err.message;
+      $('login-error').textContent = err.message.includes('fetch') ? t('err.noUpstream') : err.message;
     } finally {
       btn.disabled = false;
     }
@@ -152,16 +153,16 @@
     try {
       status = await fetch('/api/auth/status', { headers: state.token ? { Authorization: 'Bearer ' + state.token } : {} }).then((r) => r.json());
     } catch {
-      return showLogin('No se puede conectar con FreeLLMAPI. ¿Está arrancado?');
+      return showLogin(t('err.noUpstream'));
     }
-    if (status.needsSetup) return showLogin('Primero crea tu cuenta en el panel de FreeLLMAPI (http://localhost:5173).');
+    if (status.needsSetup) return showLogin(t('login.needsSetup'));
     if (!status.authenticated) return showLogin('');
     state.email = status.email || '';
     try {
       const key = await api('/api/settings/api-key');
       state.apiKey = key.apiKey;
     } catch (err) {
-      return showLogin('No se pudo leer tu clave de FreeLLMAPI: ' + err.message);
+      return showLogin(t('login.keyError', { msg: err.message }));
     }
     $('login').classList.add('hidden');
     $('app').classList.remove('hidden');
@@ -169,6 +170,8 @@
     if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
     loadModels();
     loadFolders();
+    BridgeFeatures.init({ token: () => state.token, toast });
+    BridgeUpdate.init({ token: () => state.token, toast });
     if (!usageReady) {
       usageReady = true;
       BridgeUsage.init({ token: () => state.token, getCurrent: currentModel });
@@ -223,9 +226,9 @@
     const concrete = [];
     for (const m of state.models) {
       if (m.id.startsWith('auto')) {
-        if (!autos.some((a) => a.id === m.id)) autos.push({ id: m.id, name: m.name || m.id, desc: 'Cadena de respaldo propia' });
+        if (!autos.some((a) => a.id === m.id)) autos.push({ id: m.id, name: m.name || m.id, desc: t('model.ownChain') });
       } else {
-        concrete.push({ id: m.id, name: m.name || m.id, desc: [m.owned_by, m.context_window ? Math.round(m.context_window / 1000) + 'K contexto' : ''].filter(Boolean).join(' · ') });
+        concrete.push({ id: m.id, name: m.name || m.id, desc: [m.owned_by, m.context_window ? t('model.context', { n: Math.round(m.context_window / 1000) }) : ''].filter(Boolean).join(' · ') });
       }
     }
     concrete.sort((a, b) => a.name.localeCompare(b.name));
@@ -257,9 +260,9 @@
         box.appendChild(b);
       }
     };
-    group('Automático', autos);
-    group('Modelos conectados', concrete);
-    if (!box.children.length) box.innerHTML = '<div class="side-empty">Ningún modelo coincide.</div>';
+    group(t('model.groupAuto'), autos);
+    group(t('model.groupConnected'), concrete);
+    if (!box.children.length) { const e = document.createElement('div'); e.className = 'side-empty'; e.textContent = t('model.noMatch'); box.appendChild(e); }
   }
 
   function closeModelMenu() { $('model-menu').classList.add('hidden'); }
@@ -281,7 +284,7 @@
     try {
       state.convs = await api('/api/conversations');
     } catch (err) {
-      toast('No se pudieron cargar los chats: ' + err.message);
+      toast(t('chat.loadError', { msg: err.message }));
     }
     renderConvs();
   }
@@ -295,7 +298,7 @@
     const q = state.search.toLowerCase();
     const convs = [...state.convs].sort((a, b) => b.updatedAt - a.updatedAt).filter((c) => !q || (c.title || '').toLowerCase().includes(q));
     if (!convs.length) {
-      list.innerHTML = `<div class="side-empty">${q ? 'Sin resultados.' : 'Aún no hay chats.'}</div>`;
+      const e = document.createElement('div'); e.className = 'side-empty'; e.textContent = q ? t('side.noResults') : t('side.noChats'); list.appendChild(e);
       return;
     }
     for (const c of convs) {
@@ -303,16 +306,16 @@
       row.className = 'conv' + (c.id === state.activeId ? ' active' : '');
       const btn = document.createElement('button');
       btn.className = 'conv-title';
-      btn.textContent = c.title || 'Chat sin título';
+      btn.textContent = c.title || t('chat.untitled');
       btn.title = c.title || '';
       btn.addEventListener('click', () => openConv(c.id));
       const actions = document.createElement('div');
       actions.className = 'conv-actions';
       const ren = document.createElement('button');
-      ren.title = 'Renombrar'; ren.innerHTML = ICON_EDIT;
+      ren.title = t('common.rename'); ren.innerHTML = ICON_EDIT;
       ren.addEventListener('click', (e) => { e.stopPropagation(); renameConv(c, row, btn); });
       const del = document.createElement('button');
-      del.title = 'Borrar'; del.innerHTML = ICON_DEL;
+      del.title = t('common.delete'); del.innerHTML = ICON_DEL;
       del.addEventListener('click', (e) => { e.stopPropagation(); deleteConv(c, del); });
       actions.append(ren, del);
       row.append(btn, actions);
@@ -334,7 +337,7 @@
         c.title = title;
         if (c.id === state.activeId) { state.title = title; $('chat-title').textContent = title; }
         try { await api('/api/conversations/' + c.id, { method: 'PUT', body: JSON.stringify({ title }) }); }
-        catch (err) { toast('No se pudo renombrar: ' + err.message); }
+        catch (err) { toast(t('chat.renameError', { msg: err.message })); }
       }
       renderConvs();
     };
@@ -347,16 +350,16 @@
     if (!btn.dataset.armed) {
       btn.dataset.armed = '1';
       btn.style.color = 'var(--danger)';
-      btn.title = 'Pulsa otra vez para borrar';
-      toast('Pulsa otra vez la papelera para borrar «' + (c.title || 'Chat sin título') + '»');
-      setTimeout(() => { delete btn.dataset.armed; btn.style.color = ''; btn.title = 'Borrar'; }, 3000);
+      btn.title = t('common.pressAgain');
+      toast(t('chat.deleteConfirm', { title: c.title || t('chat.untitled') }));
+      setTimeout(() => { delete btn.dataset.armed; btn.style.color = ''; btn.title = t('common.delete'); }, 3000);
       return;
     }
     api('/api/conversations/' + c.id, { method: 'DELETE' }).then(() => {
       state.convs = state.convs.filter((x) => x.id !== c.id);
       saveSteps(c.id, []);
       if (c.id === state.activeId) newChat(); else renderConvs();
-    }).catch((err) => toast('No se pudo borrar: ' + err.message));
+    }).catch((err) => toast(t('chat.deleteError', { msg: err.message })));
   }
 
   async function openConv(id) {
@@ -374,7 +377,7 @@
       scrollToBottom(true);
       $('input').focus();
     } catch (err) {
-      toast('No se pudo abrir el chat: ' + err.message);
+      toast(t('chat.openError', { msg: err.message }));
     }
   }
 
@@ -399,7 +402,7 @@
       if (t) { state.title = t; body.title = t; }
     }
     if (JSON.stringify(messages).length > MAX_CONV_BYTES) {
-      toast('Este chat supera el tamaño máximo (2 MB, sobre todo por las imágenes). No se ha podido guardar el último mensaje: empieza un chat nuevo.', 7000);
+      toast(t('chat.tooBig'), 7000);
       return;
     }
     try {
@@ -417,7 +420,7 @@
       if (existing) { existing.title = state.title; existing.updatedAt = Date.now(); renderConvs(); }
       else refreshConvs();
     } catch (err) {
-      toast('No se pudo guardar el chat: ' + err.message);
+      toast(t('chat.saveError', { msg: err.message }));
     }
   }
 
@@ -444,7 +447,7 @@
       if (m.images?.length) {
         const imgs = document.createElement('div');
         imgs.className = 'imgs';
-        for (const src of m.images) { const img = document.createElement('img'); img.src = src; img.alt = 'Imagen adjunta'; imgs.appendChild(img); }
+        for (const src of m.images) { const img = document.createElement('img'); img.src = src; img.alt = t('chat.attachedImage'); imgs.appendChild(img); }
         el.appendChild(imgs);
       }
       if (m.content) {
@@ -453,6 +456,7 @@
         b.textContent = m.content;
         el.appendChild(b);
       }
+      window.BridgeArtifacts?.userActions(el, m, index);
       return el;
     }
     fillAssistant(el, m, index);
@@ -466,10 +470,10 @@
       d.className = 'thinking';
       if (m.streaming && !m.content) d.open = true;
       const s = document.createElement('summary');
-      s.textContent = m.streaming && !m.content ? 'Pensando…' : 'Razonamiento';
-      const t = document.createElement('div');
-      t.textContent = m.reasoning;
-      d.append(s, t);
+      s.textContent = m.streaming && !m.content ? t('chat.thinking') : t('chat.reasoning');
+      const rb = document.createElement('div');
+      rb.textContent = m.reasoning;
+      d.append(s, rb);
       el.appendChild(d);
     }
     if (m.steps?.length) {
@@ -489,17 +493,18 @@
       (last && /^(P|LI|H\d)$/.test(last.tagName) ? last : body).classList.add('cursor');
     }
     if (body.innerHTML) el.appendChild(body);
+    window.BridgeArtifacts?.enhance(el, m, index);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
       meta.className = 'meta';
       const copy = document.createElement('button');
-      copy.className = 'act'; copy.title = 'Copiar'; copy.innerHTML = ICON_COPY;
+      copy.className = 'act'; copy.title = t('common.copy'); copy.innerHTML = ICON_COPY;
       copy.addEventListener('click', () => copyText(m.content));
       meta.appendChild(copy);
       if (index === state.messages.length - 1) {
         const retry = document.createElement('button');
-        retry.className = 'act'; retry.title = 'Volver a generar'; retry.innerHTML = ICON_RETRY;
+        retry.className = 'act'; retry.title = t('chat.regenerate'); retry.innerHTML = ICON_RETRY;
         retry.addEventListener('click', regenerate);
         meta.appendChild(retry);
       }
@@ -510,14 +515,14 @@
   }
 
   function copyText(text) {
-    navigator.clipboard.writeText(text).then(() => toast('Copiado')).catch(() => toast('No se pudo copiar'));
+    navigator.clipboard.writeText(text).then(() => toast(t('common.copied'))).catch(() => toast(t('common.copyFailed')));
   }
 
   $('messages').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-copy-code]');
     if (btn) {
       const code = btn.closest('pre').querySelector('code').textContent;
-      navigator.clipboard.writeText(code).then(() => { btn.textContent = 'Copiado'; setTimeout(() => (btn.textContent = 'Copiar'), 1500); });
+      navigator.clipboard.writeText(code).then(() => { btn.textContent = t('common.copied'); setTimeout(() => (btn.textContent = t('common.copy')), 1500); });
       return;
     }
     const img = e.target.closest('.imgs img');
@@ -575,6 +580,9 @@
     complete();
   }
 
+  // Acceso para artifacts.js (artefactos, editar mensaje, exportar)
+  window.BridgeHost = { state, complete, persist, renderAll, toast, copyText };
+
   function setBusy(b) {
     state.busy = b;
     $('app').classList.toggle('busy', b);
@@ -593,28 +601,28 @@
   // turnos posteriores qué archivos tocó.
   function apiContent(m) {
     if (m.role === 'assistant' && m.steps?.length) {
-      const used = m.steps.map((s) => `${BridgeTools.LABELS[s.name] || s.name} ${BridgeTools.describe(s.name, s.args)} (${s.status === 'ok' ? 'hecho' : s.status === 'denied' ? 'rechazado por el usuario' : 'error'})`);
-      return m.content + '\n\n[Herramientas usadas en este turno: ' + used.join('; ') + ']';
+      const used = m.steps.map((s) => `${BridgeTools.label(s.name)} ${BridgeTools.describe(s.name, s.args)} (${t(s.status === 'ok' ? 'note.step.done' : s.status === 'denied' ? 'note.step.denied' : 'note.step.error')})`);
+      return m.content + '\n\n' + t('note.toolsUsed', { list: used.join('; ') });
     }
     return toContent(m);
   }
 
   // Búsqueda web a través de FreeLLMAPI (Parallel, Keenable, Tavily…).
   async function webSearch({ query, max_results = 6, topic }) {
-    if (!query || !String(query).trim()) throw new Error('Falta la consulta.');
+    if (!query || !String(query).trim()) throw new Error(t('err.noQuery'));
     const body = { query: String(query).trim().slice(0, 400), max_results: Math.max(1, Math.min(Number(max_results) || 6, 10)) };
     if (topic === 'news') body.topic = 'news';
     const res = await fetch('/v1/search', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey, 'X-BridgeAI-Lang': BridgeI18n.lang },
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const msg = data?.error?.message || 'Error ' + res.status;
+      const msg = data?.error?.message || t('err.http', { n: res.status });
       throw new Error(/no search engine/i.test(msg)
-        ? 'No hay ningún buscador listo en FreeLLMAPI. Añade Parallel o Keenable (no necesitan clave) en la página Keys del panel.'
-        : msg.replace(/^search error:\s*/i, 'Error de búsqueda: '));
+        ? t('err.noSearchEngine')
+        : msg.replace(/^search error:\s*/i, t('err.searchPrefix')));
     }
     return {
       query: data.query,
@@ -627,11 +635,11 @@
   async function bridgeTool(name, args, mode) {
     const res = await fetch('/bridge/tool', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token, 'X-BridgeAI-Lang': BridgeI18n.lang },
       body: JSON.stringify({ name, args, mode }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Error ' + res.status);
+    if (!res.ok) throw new Error(data.error || t('err.http', { n: res.status }));
     return data.result;
   }
 
@@ -640,7 +648,7 @@
   async function streamOnce(body, signal, reply, paint) {
     const res = await fetch('/v1/chat/completions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.apiKey, 'X-BridgeAI-Lang': BridgeI18n.lang },
       body: JSON.stringify(body),
       signal,
     });
@@ -648,7 +656,7 @@
     if (routed) { reply.meta.platform = routed.split('/')[0]; reply.meta.model = routed.split('/').slice(1).join('/'); }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw Object.assign(new Error(err?.error?.message || 'Error HTTP ' + res.status), { isApi: true });
+      throw Object.assign(new Error(err?.error?.message || t('err.httpFull', { n: res.status })), { isApi: true });
     }
     let text = '';
     const calls = [];
@@ -755,15 +763,15 @@
     reply.steps.push(step);
     if (!args) {
       step.status = 'error';
-      step.error = 'El modelo envió argumentos que no se pueden interpretar.';
+      step.error = t('err.badArgs');
       paintNow();
-      return JSON.stringify({ error: 'Los argumentos no son JSON válido. Escapa las barras invertidas de las rutas (C:\\\\Users\\\\...) y vuelve a intentarlo.' });
+      return JSON.stringify({ error: t('err.badArgsModel') });
     }
     paintNow();
 
     try {
-      if (!BridgeTools.ALL_NAMES.has(name)) throw new Error('Herramienta desconocida: ' + name);
-      if (BridgeTools.WEB_NAMES.has(name) && !state.webEnabled) throw new Error('La búsqueda en internet está desactivada en Ajustes.');
+      if (!BridgeTools.ALL_NAMES.has(name)) throw new Error(t('err.unknownTool', { name }));
+      if (BridgeTools.WEB_NAMES.has(name) && !state.webEnabled) throw new Error(t('err.webOff'));
       if (BridgeTools.MUTATING.has(name)) {
         step.preview = await bridgeTool(name, args, 'preview');
         step.status = 'pending';
@@ -777,18 +785,20 @@
         if (!approved) {
           step.status = 'denied';
           paintNow();
-          return JSON.stringify({ error: 'El usuario ha rechazado este cambio. No lo repitas; pregúntale qué prefiere.' });
+          return JSON.stringify({ error: t('err.userDenied') });
         }
         step.status = 'running';
         paintNow();
       }
-      const result = name === 'web_search' ? await webSearch(args) : await bridgeTool(name, args, 'run');
+      const result = name === 'web_search' ? await webSearch(args)
+        : BridgeFeatures.handles(name) ? await BridgeFeatures.run(name, args, signal)
+        : await bridgeTool(name, args, 'run');
       if (name === 'web_search') step.sources = (result.results || []).map((r) => ({ title: r.title, url: r.url }));
       step.status = 'ok';
       step.summary = BridgeTools.summarize(name, result);
       paintNow();
       const out = JSON.stringify(result);
-      return out.length > MAX_TOOL_RESULT_CHARS ? out.slice(0, MAX_TOOL_RESULT_CHARS) + '…(recortado)' : out;
+      return out.length > MAX_TOOL_RESULT_CHARS ? out.slice(0, MAX_TOOL_RESULT_CHARS) + t('note.truncated') : out;
     } catch (err) {
       delete step.preview;
       step.status = 'error';
@@ -808,12 +818,12 @@
     const index = state.messages.length - 1;
     setBusy(true);
 
-    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled)].filter(Boolean).join('\n\n');
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled), BridgeFeatures.systemNote()].filter(Boolean).join('\n\n');
     const convo = [
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
     ];
-    const toolDefs = BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled });
+    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled }), ...BridgeFeatures.defs()];
 
     const controller = new AbortController();
     state.controller = controller;
@@ -834,7 +844,7 @@
         const { text, toolCalls } = await streamOnce(body, controller.signal, reply, paint);
         if (!toolCalls.length) break;
         if (round >= MAX_TOOL_ROUNDS) {
-          reply.content += '\n\n*(He parado: se alcanzó el límite de ' + MAX_TOOL_ROUNDS + ' pasos con herramientas.)*';
+          reply.content += '\n\n' + t('chat.maxRounds', { n: MAX_TOOL_ROUNDS });
           break;
         }
         convo.push({ role: 'assistant', content: text || null, tool_calls: toolCalls });
@@ -842,23 +852,23 @@
         for (const call of toolCalls) {
           const result = await executeCall(call, reply, paintNow, controller.signal);
           convo.push({ role: 'tool', tool_call_id: call.id, content: result });
-          if (controller.signal.aborted) throw new DOMException('Detenido', 'AbortError');
+          if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         }
         // Cortar si el modelo encadena rondas en las que todo falla.
         failedRounds = reply.steps.slice(before).every((s) => s.status === 'error') ? failedRounds + 1 : 0;
         if (failedRounds >= 3) {
-          reply.content += (reply.content ? '\n\n' : '') + '*(He parado: el modelo ha fallado 3 veces seguidas al usar las herramientas. Prueba otra vez o elige otro modelo en el selector.)*';
+          reply.content += (reply.content ? '\n\n' : '') + t('chat.failedRounds');
           break;
         }
       }
-      if (!reply.content && !reply.reasoning && !reply.steps.length) throw Object.assign(new Error('El modelo no devolvió ninguna respuesta. Prueba otra vez o elige otro modelo.'), { isApi: true });
+      if (!reply.content && !reply.reasoning && !reply.steps.length) throw Object.assign(new Error(t('err.emptyReply')), { isApi: true });
     } catch (err) {
       if (err.name === 'AbortError') {
-        if (!reply.content) reply.content = '*(Respuesta detenida)*';
+        if (!reply.content) reply.content = t('chat.stopped');
       } else {
         reply.isError = !reply.steps.length;
-        const msg = err.isApi ? err.message : 'No se pudo conectar con FreeLLMAPI. ¿Está arrancado?';
-        reply.content = reply.isError ? msg : (reply.content ? reply.content + '\n\n' : '') + '**Error:** ' + msg;
+        const msg = err.isApi ? err.message : t('err.noUpstream');
+        reply.content = reply.isError ? msg : (reply.content ? reply.content + '\n\n' : '') + t('chat.errorLabel') + ' ' + msg;
         if (reply.isError) reply.reasoning = '';
       }
     } finally {
@@ -886,7 +896,7 @@
   }
   function updateSendState() {
     $('send').disabled = !state.busy && !input.value.trim() && !state.attachments.length;
-    $('send').title = state.busy ? 'Detener' : 'Enviar';
+    $('send').title = t(state.busy ? 'composer.stop' : 'composer.send');
   }
   input.addEventListener('input', autoGrow);
   input.addEventListener('keydown', (e) => {
@@ -898,10 +908,10 @@
   function readImage(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onerror = () => reject(new Error('No se pudo leer ' + file.name));
+      reader.onerror = () => reject(new Error(t('img.readError', { name: file.name })));
       reader.onload = () => {
         const img = new Image();
-        img.onerror = () => reject(new Error(file.name + ' no es una imagen válida'));
+        img.onerror = () => reject(new Error(t('img.invalid', { name: file.name })));
         img.onload = () => {
           const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.width, img.height));
           if (scale === 1 && file.size < 400 * 1024) return resolve(reader.result);
@@ -922,7 +932,7 @@
 
   async function addFiles(files) {
     for (const f of files) {
-      if (!f.type.startsWith('image/')) { toast('Solo se pueden adjuntar imágenes.'); continue; }
+      if (!f.type.startsWith('image/')) { toast(t('img.onlyImages')); continue; }
       try { state.attachments.push({ id: Math.random().toString(36).slice(2), url: await readImage(f) }); }
       catch (err) { toast(err.message); }
     }
@@ -936,9 +946,9 @@
     for (const a of state.attachments) {
       const d = document.createElement('div');
       d.className = 'att';
-      const img = document.createElement('img'); img.src = a.url; img.alt = 'Adjunto';
+      const img = document.createElement('img'); img.src = a.url; img.alt = t('composer.attachment');
       const x = document.createElement('button');
-      x.type = 'button'; x.title = 'Quitar';
+      x.type = 'button'; x.title = t('common.remove');
       x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       x.addEventListener('click', () => { state.attachments = state.attachments.filter((y) => y.id !== a.id); renderAttachments(); });
       d.append(img, x);
@@ -974,7 +984,7 @@
   // ---------- Carpetas con acceso ----------
   async function loadFolders() {
     try {
-      const res = await fetch('/bridge/folders', { headers: { Authorization: 'Bearer ' + state.token } });
+      const res = await fetch('/bridge/folders', { headers: { Authorization: 'Bearer ' + state.token, 'X-BridgeAI-Lang': BridgeI18n.lang } });
       const data = await res.json();
       state.folders = res.ok ? data.folders || [] : [];
     } catch {
@@ -987,14 +997,14 @@
     const n = state.folders.length;
     $('folders-count').textContent = n ? String(n) : '';
     $('folders-chip').classList.toggle('on', n > 0);
-    $('folders-chip').title = n ? 'Acceso a archivos:\n' + state.folders.join('\n') : 'Sin acceso a archivos. Pulsa para autorizar una carpeta.';
+    $('folders-chip').title = n ? t('folders.chipOn') + '\n' + state.folders.join('\n') : t('folders.chipOff');
   }
 
   function renderFolderDraft() {
     const list = $('folder-list');
     list.innerHTML = '';
     if (!state.folderDraft.length) {
-      list.innerHTML = '<div class="folder-empty">Ninguna. BridgeAI no puede ver ni tocar tus archivos.</div>';
+      const e = document.createElement('div'); e.className = 'folder-empty'; e.textContent = t('folders.none'); list.appendChild(e);
       return;
     }
     for (const f of state.folderDraft) {
@@ -1003,7 +1013,7 @@
       const name = document.createElement('span');
       name.textContent = f;
       const x = document.createElement('button');
-      x.type = 'button'; x.className = 'icon-btn'; x.title = 'Quitar acceso';
+      x.type = 'button'; x.className = 'icon-btn'; x.title = t('folders.remove');
       x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       x.addEventListener('click', () => { state.folderDraft = state.folderDraft.filter((y) => y !== f); renderFolderDraft(); });
       row.append(name, x);
@@ -1023,12 +1033,15 @@
   $('folder-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFolderFromInput(); } });
 
   function openSettings(focusFolders) {
+    $('lang-select').value = BridgeI18n.lang;
     $('system-prompt').value = state.systemPrompt;
     $('web-enabled').checked = state.webEnabled;
     state.folderDraft = [...state.folders];
     $('folder-input').value = '';
     $('settings-error').textContent = '';
     renderFolderDraft();
+    BridgeFeatures.onSettingsOpen();
+    BridgeUpdate.onSettingsOpen();
     $('settings').classList.remove('hidden');
     (focusFolders ? $('folder-input') : $('system-prompt')).focus();
   }
@@ -1043,11 +1056,11 @@
     try {
       const res = await fetch('/bridge/folders', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token, 'X-BridgeAI-Lang': BridgeI18n.lang },
         body: JSON.stringify({ folders: state.folderDraft }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'No se pudieron guardar las carpetas.');
+      if (!res.ok) throw new Error(data.error || t('folders.saveError'));
       state.folders = data.folders;
       renderFolderChip();
     } catch (err) {
@@ -1060,16 +1073,35 @@
     localStorage.setItem(SYSTEM_KEY, state.systemPrompt);
     state.webEnabled = $('web-enabled').checked;
     localStorage.setItem(WEB_KEY, state.webEnabled ? '1' : '0');
+    window.BridgeTheme?.commit();
     $('settings').classList.add('hidden');
-    toast('Ajustes guardados.');
+    toast(t('settings.saved'));
   });
   $('logout').addEventListener('click', () => logout(false));
+
+  // ---------- Idioma ----------
+  $('lang-select').value = BridgeI18n.lang;
+  $('lang-select').addEventListener('change', (e) => BridgeI18n.set(e.target.value));
+  // Cambio de idioma en caliente: se vuelve a pintar todo lo que se construye por JS.
+  document.addEventListener('bridgeai:lang', () => {
+    $('lang-select').value = BridgeI18n.lang;
+    $('greeting').textContent = greeting();
+    if (!state.token) return;
+    renderConvs();
+    renderAll();
+    renderModelLabel();
+    renderFolderChip();
+    if (!$('settings').classList.contains('hidden')) renderFolderDraft();
+    if (!$('model-menu').classList.contains('hidden')) renderModelMenu();
+    updateSendState();
+  });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { closeModelMenu(); $('settings').classList.add('hidden'); document.querySelector('.lightbox')?.remove(); }
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); newChat(); }
   });
 
+  $('greeting').textContent = greeting();
   updateSendState();
   boot();
 })();
