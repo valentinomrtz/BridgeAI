@@ -17,6 +17,7 @@ Chat de escritorio, con una estructura parecida a la de Claude, que envía tus m
 - **Editar mensajes** y **exportar el chat** a Markdown.
 - **Apariencia**: siete temas de color, claros y oscuros.
 - **Idioma**: español o inglés, para la interfaz y las instrucciones del modelo.
+- **Actualizaciones con un botón**: avisa cuando hay una versión nueva en GitHub y la instala sin tocar tus datos.
 - Renombrar, borrar y buscar chats, volver a generar respuestas, detener una respuesta a medias.
 - Se abre en su propia ventana, sin barra de direcciones.
 
@@ -91,6 +92,7 @@ Casi sin dependencias: Node.js, HTML, CSS y JavaScript sin frameworks, y pdf.js 
 | La sesión caduca | Vuelve a entrar con el email y la contraseña del panel |
 | No encuentra un archivo | Comprueba que la carpeta está en *Carpetas con acceso*: fuera de ellas no puede ver nada |
 | Se queda algo colgado | Ejecuta `stop.ps1` y vuelve a abrir |
+| La actualización dice que hay archivos modificados | Instalación con git: deshaz tus cambios (`git checkout -- .`) o actualiza a mano con `git pull` |
 
 ## Cómo funciona
 
@@ -224,6 +226,19 @@ En **Instrucciones y ajustes → Apariencia** eliges un tema. Al pulsarlo se ve 
 ## Idioma
 
 En **Instrucciones y ajustes → Apariencia**, el selector **Idioma / Language** elige español o inglés. Cambia el idioma de la interfaz y el de las instrucciones que se dan al modelo.
+
+## Actualizaciones
+
+Al entrar, BridgeAI comprueba en GitHub si hay una versión nueva (como mucho cada 6 horas). Si la hay, aparece un aviso y un punto en **Instrucciones y ajustes**. En **Ajustes → Actualizaciones** ves la versión instalada, la lista de cambios y el botón **Actualizar ahora**. Al pulsarlo, BridgeAI descarga la versión nueva, reinicia su servidor y recarga la ventana.
+
+| Cómo lo instalaste | Qué hace el botón |
+|---|---|
+| Con `git clone` | `git fetch` y `git merge --ff-only` de la rama en la que estés. Si has modificado archivos del programa a mano o tienes commits propios, no hace nada y te avisa |
+| Descargando el ZIP | Descarga el ZIP de la rama `main` desde GitHub y sustituye los archivos del programa. Los que la versión nueva ya no trae se borran |
+
+En los dos casos nunca toca `data/` (memoria, habilidades, carpetas autorizadas), `logs/` ni `node_modules/`. Tus chats están en FreeLLMAPI, así que tampoco les afecta. Si cambian las dependencias, ejecuta `npm install` solo.
+
+Variables opcionales: `BRIDGEAI_REPO` (por defecto `valentinomrtz/BridgeAI`) y `BRIDGEAI_BRANCH` (rama para las instalaciones desde ZIP, por defecto `main`).
 
 ## Consumo
 
