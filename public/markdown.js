@@ -54,7 +54,7 @@
         i++;
         while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
         i++;
-        out.push(`<pre><div class="code-head"><span>${lang || 'código'}</span><button type="button" data-copy-code>Copiar</button></div><code>${body.join('\n')}</code></pre>`);
+        out.push(`<pre data-lang="${lang}"><div class="code-head"><span>${lang || 'código'}</span><button type="button" data-copy-code>Copiar</button></div><code>${body.join('\n')}</code></pre>`);
         continue;
       }
 

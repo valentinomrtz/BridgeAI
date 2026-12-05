@@ -4,7 +4,8 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createConfigStore, runTool, ToolError } from './tools.mjs';
+import { createConfigStore, runTool, ToolError, TOOLS } from './tools.mjs';
+import { createFeatures, handleFeatures } from './features.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
@@ -58,6 +59,8 @@ async function serveStatic(req, res) {
     res.writeHead(200, {
       'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
+      // El sandbox de run_javascript: sin red ni nada que cargar de fuera.
+      ...(pathname === '/sandbox-worker.js' ? { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-eval'" } : {}),
     });
     res.end(body);
   } catch {
@@ -67,6 +70,9 @@ async function serveStatic(req, res) {
 
 // ---------- Herramientas de archivos (/bridge/*) ----------
 const store = createConfigStore(join(dirname(fileURLToPath(import.meta.url)), 'data'));
+// Habilidades y memoria: rutas /bridge/skills* y /bridge/memory*, y herramientas use_skill y memory.
+const features = createFeatures({ builtinDir: join(dirname(fileURLToPath(import.meta.url)), 'skills'), dataDir: join(dirname(fileURLToPath(import.meta.url)), 'data') });
+Object.assign(TOOLS, features.tools);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
 
@@ -122,6 +128,7 @@ async function bridge(req, res) {
       const result = await runTool(store, name, args, mode === 'preview' ? 'preview' : 'run');
       return sendJson(res, 200, { result });
     }
+    if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     sendJson(res, 404, { error: 'No encontrado' });
   } catch (err) {
     const known = err instanceof ToolError || err instanceof SyntaxError;

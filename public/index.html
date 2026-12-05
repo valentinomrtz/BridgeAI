@@ -6,6 +6,10 @@
 <title>BridgeAI</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="features.css">
+<link rel="stylesheet" href="artifacts.css">
+<link rel="stylesheet" href="themes.css">
+<script src="themes.js"></script>
 </head>
 <body>
 
@@ -87,6 +91,7 @@
             <span id="folders-count"></span>
           </button>
           <div class="spacer"></div>
+          <div id="style-picker" class="style-picker"></div>
           <div class="model-picker">
             <button type="button" id="model-btn" class="model-btn"><span id="model-label">auto</span>
               <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -110,7 +115,11 @@
 <!-- Ajustes -->
 <div id="settings" class="modal hidden">
   <div class="modal-card">
-    <h2>Instrucciones fijas</h2>
+    <h2>Apariencia</h2>
+    <p class="muted">Elige un tema de color. Se aplica al instante; Cancelar lo deshace.</p>
+    <div id="theme-list" class="theme-list" role="radiogroup" aria-label="Tema de color"></div>
+
+    <h2 class="sec">Instrucciones fijas</h2>
     <p class="muted">Se envían al modelo al principio de todos los chats: personalidad, idioma, reglas…</p>
     <textarea id="system-prompt" rows="6" placeholder="Por ejemplo: Responde siempre en español, de forma clara y concisa."></textarea>
 
@@ -129,6 +138,7 @@
       <input id="folder-input" type="text" placeholder="Pega la ruta, por ejemplo C:\Users\MSI_020\Desktop\Proyecto" spellcheck="false">
       <button id="folder-add" type="button" class="btn ghost">Añadir</button>
     </div>
+    <div id="features-settings" class="features-settings"></div>
     <div id="settings-error" class="error-text"></div>
     <div class="modal-actions">
       <button id="logout" class="btn ghost">Cerrar sesión</button>
@@ -142,7 +152,9 @@
 <div id="toast" class="toast hidden"></div>
 <script src="markdown.js"></script>
 <script src="tools.js"></script>
+<script src="features.js"></script>
 <script src="usage.js"></script>
+<script src="artifacts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -124,6 +124,8 @@
 
   function describe(name, args = {}) {
     const a = args || {};
+    const ext = window.BridgeFeatures?.describe(name, a);
+    if (ext != null) return ext;
     switch (name) {
       case 'move_path': return `${shortPath(a.from)} → ${shortPath(a.to)}`;
       case 'search_files': return [a.name_pattern && `nombre "${a.name_pattern}"`, a.content && `texto "${a.content}"`].filter(Boolean).join(', ') + (a.path ? ` en ${shortPath(a.path)}` : '');
@@ -254,6 +256,8 @@
     } else if (step.summary) {
       detail.appendChild(el('pre', 'ts-result', step.summary));
     }
+    const extra = window.BridgeFeatures?.stepExtra(step);
+    if (extra) detail.prepend(extra);
     if (detail.childNodes.length) box.appendChild(detail);
     return box;
   }
@@ -261,6 +265,8 @@
   // Texto corto del resultado, para mostrar (no es lo que recibe el modelo).
   function summarize(name, result) {
     if (!result) return '';
+    const ext = window.BridgeFeatures?.summarize(name, result);
+    if (ext != null) return ext;
     if (name === 'read_file') return `${result.showing} de ${result.total_pages ?? result.total_lines}${result.note ? '\n' + result.note : ''}\n\n` + String(result.content || '').slice(0, 1500) + (String(result.content || '').length > 1500 ? '\n…' : '');
     if (name === 'list_directory') return (result.entries || []).slice(0, 60).join('\n') + ((result.entries || []).length > 60 ? '\n…' : '');
     if (name === 'search_files') return (result.results || []).slice(0, 30).map((r) => r.path + (r.matches ? '\n    ' + r.matches.join('\n    ') : '')).join('\n') || 'Sin resultados';

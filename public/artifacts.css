@@ -1,0 +1,61 @@
+/* Artefactos, edición de mensajes y exportación. Solo variables del tema. */
+
+/* Tarjeta de artefacto */
+.artifact-card { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius, 12px); cursor: pointer; transition: background .15s, border-color .15s; }
+.artifact-card:hover { background: var(--bg-hover); }
+.artifact-card.active { border-color: var(--accent); }
+.artifact-card .ac-icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; background: var(--bg-side); color: var(--accent-text); }
+.artifact-card svg, #artifact-panel svg, .edit-btn svg, .export-wrap svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.artifact-card .ac-text { flex: 1; min-width: 0; }
+.artifact-card .ac-title { font-weight: 600; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artifact-card .ac-sub { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+.artifact-card .ac-open { flex: none; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; background: var(--accent); color: var(--accent-ink); }
+.artifact-card .ac-open:hover { background: var(--accent-strong); }
+
+/* Panel lateral */
+#artifact-panel { --artifact-w: 46vw; position: relative; flex: none; width: var(--artifact-w); min-width: 320px; max-width: calc(100vw - 360px); display: flex; flex-direction: column; background: var(--bg-side); border-left: 1px solid var(--border); }
+#artifact-panel.hidden { display: none; }
+#artifact-panel.resizing { user-select: none; }
+#artifact-panel.resizing .ap-frame { pointer-events: none; }
+.ap-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; }
+.ap-resize:hover, #artifact-panel.resizing .ap-resize { background: var(--accent); opacity: .35; }
+.ap-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.ap-titles { flex: 1 1 140px; min-width: 0; }
+.ap-title { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-type { font-size: 12px; color: var(--text-faint); }
+.ap-tabs { display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.ap-tabs button { padding: 5px 12px; border-radius: 7px; font-size: 13px; color: var(--text-dim); }
+.ap-tabs button:hover { color: var(--text); }
+.ap-tabs button.on { background: var(--bg-elev); color: var(--text); }
+.ap-actions { display: flex; align-items: center; gap: 4px; }
+.ap-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 13px; color: var(--text-dim); }
+.ap-btn:hover { background: var(--bg-hover); color: var(--text); }
+.ap-btn svg { width: 15px; height: 15px; }
+.ap-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--text-dim); }
+.ap-icon:hover { background: var(--bg-hover); color: var(--text); }
+.ap-body { flex: 1; min-height: 0; position: relative; display: flex; }
+.ap-frame { flex: 1; width: 100%; border: 0; background: transparent; }
+.ap-code { flex: 1; margin: 0; overflow: auto; background: var(--bg); }
+.ap-code code { display: block; padding: 14px 16px; font-family: var(--mono); font-size: 13px; line-height: 1.55; white-space: pre; color: var(--text); background: none; }
+.ap-frame.hidden, .ap-code.hidden { display: none !important; }
+
+@media (max-width: 900px) {
+  #artifact-panel { position: fixed; inset: 0; width: 100%; max-width: none; min-width: 0; z-index: 40; border-left: 0; }
+  .ap-resize { display: none; }
+}
+
+/* Editar mensaje */
+.user-meta { justify-content: flex-end; }
+.msg.user:not(:hover) .user-meta .act { opacity: 0; }
+.msg.user.editing .user-meta { display: none; }
+.edit-box { width: min(100%, 640px); align-self: flex-end; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius, 14px); padding: 10px; }
+.edit-box textarea { width: 100%; box-sizing: border-box; resize: none; background: transparent; color: var(--text); font: inherit; border: 0; outline: 0; padding: 4px 6px; line-height: 1.5; }
+.edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.edit-actions .btn { padding: 6px 14px; }
+
+/* Exportar */
+.export-wrap { position: relative; flex: none; }
+#app.is-empty .export-wrap { display: none; }
+.export-menu { position: absolute; left: 0; top: calc(100% + 6px); min-width: 230px; background: var(--bg-side); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 40px var(--shadow); padding: 6px; z-index: 30; }
+.export-menu button { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--text); }
+.export-menu button:hover { background: var(--bg-hover); }

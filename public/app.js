@@ -169,6 +169,7 @@
     if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
     loadModels();
     loadFolders();
+    BridgeFeatures.init({ token: () => state.token, toast });
     if (!usageReady) {
       usageReady = true;
       BridgeUsage.init({ token: () => state.token, getCurrent: currentModel });
@@ -453,6 +454,7 @@
         b.textContent = m.content;
         el.appendChild(b);
       }
+      window.BridgeArtifacts?.userActions(el, m, index);
       return el;
     }
     fillAssistant(el, m, index);
@@ -489,6 +491,7 @@
       (last && /^(P|LI|H\d)$/.test(last.tagName) ? last : body).classList.add('cursor');
     }
     if (body.innerHTML) el.appendChild(body);
+    window.BridgeArtifacts?.enhance(el, m, index);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
@@ -574,6 +577,9 @@
     follow = true;
     complete();
   }
+
+  // Acceso para artifacts.js (artefactos, editar mensaje, exportar)
+  window.BridgeHost = { state, complete, persist, renderAll, toast, copyText };
 
   function setBusy(b) {
     state.busy = b;
@@ -782,7 +788,9 @@
         step.status = 'running';
         paintNow();
       }
-      const result = name === 'web_search' ? await webSearch(args) : await bridgeTool(name, args, 'run');
+      const result = name === 'web_search' ? await webSearch(args)
+        : BridgeFeatures.handles(name) ? await BridgeFeatures.run(name, args, signal)
+        : await bridgeTool(name, args, 'run');
       if (name === 'web_search') step.sources = (result.results || []).map((r) => ({ title: r.title, url: r.url }));
       step.status = 'ok';
       step.summary = BridgeTools.summarize(name, result);
@@ -808,12 +816,12 @@
     const index = state.messages.length - 1;
     setBusy(true);
 
-    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled)].filter(Boolean).join('\n\n');
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled), BridgeFeatures.systemNote()].filter(Boolean).join('\n\n');
     const convo = [
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
     ];
-    const toolDefs = BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled });
+    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled }), ...BridgeFeatures.defs()];
 
     const controller = new AbortController();
     state.controller = controller;
@@ -1029,6 +1037,7 @@
     $('folder-input').value = '';
     $('settings-error').textContent = '';
     renderFolderDraft();
+    BridgeFeatures.onSettingsOpen();
     $('settings').classList.remove('hidden');
     (focusFolders ? $('folder-input') : $('system-prompt')).focus();
   }
@@ -1060,6 +1069,7 @@
     localStorage.setItem(SYSTEM_KEY, state.systemPrompt);
     state.webEnabled = $('web-enabled').checked;
     localStorage.setItem(WEB_KEY, state.webEnabled ? '1' : '0');
+    window.BridgeTheme?.commit();
     $('settings').classList.add('hidden');
     toast('Ajustes guardados.');
   });
