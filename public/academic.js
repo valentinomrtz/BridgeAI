@@ -73,6 +73,10 @@
     'acad.inDoaj': 'En DOAJ',
     'acad.notInDoaj': 'No está en DOAJ',
 
+    'acad.styleLabel': 'Estilo de cita',
+    'acad.styleHint': 'Estilo con el que el modelo escribe las referencias académicas.',
+    'acad.nosrc': '[sin fuente]',
+    'note.academic.rules': 'Reglas del modo académico:\n- Cada afirmación factual debe citar su fuente; si no la tienes, escribe "[sin fuente]" justo después de la afirmación.\n- Nunca escribas una referencia que no hayas obtenido con search_papers o get_paper (o que no hayas verificado con verify_references). Si no encuentras fuente, dilo.\n- Indica el tipo de estudio (ECA, observacional, revisión sistemática, metaanálisis, in vitro…), su nivel de evidencia y la incertidumbre; no confundas correlación con causalidad.\n- Haz cálculos y estadística con run_javascript, no de cabeza.\n- Con internet activo, prioriza search_papers sobre web_search para fuentes científicas.\n- Cita en estilo {style} (en el texto y en la lista de referencias); usa format_citation con ese estilo para generar las referencias.',
     'acad.title': 'Fuentes académicas',
     'acad.toggle': 'Permitir que el modelo busque y verifique artículos científicos',
     'acad.hint': 'Necesita tener activado Internet. Las consultas van solo a estas APIs públicas y gratuitas: OpenAlex, Crossref, DataCite, PubMed (NCBI), Europe PMC, arXiv, doi.org, DOAJ y, si pones tu email, Unpaywall. Se envían las palabras buscadas y las referencias que se comprueban, nunca tus archivos ni el chat.',
@@ -140,6 +144,10 @@
     'acad.inDoaj': 'In DOAJ',
     'acad.notInDoaj': 'Not in DOAJ',
 
+    'acad.styleLabel': 'Citation style',
+    'acad.styleHint': 'Style the model uses when writing academic references.',
+    'acad.nosrc': '[no source]',
+    'note.academic.rules': 'Academic mode rules:\n- Every factual claim must cite its source; if you have none, write "[no source]" right after the claim.\n- Never write a reference you did not obtain with search_papers or get_paper (or verify with verify_references). If you find no source, say so.\n- State the study type (RCT, observational, systematic review, meta-analysis, in vitro…), its level of evidence and the uncertainty; do not confuse correlation with causation.\n- Do calculations and statistics with run_javascript, not mentally.\n- When the web is on, prefer search_papers over web_search for scientific sources.\n- Cite in {style} style (in the text and in the reference list); use format_citation with that style to produce references.',
     'acad.title': 'Academic sources',
     'acad.toggle': 'Allow the model to search and verify scientific papers',
     'acad.hint': 'Requires Internet to be on. Queries go only to these free public APIs: OpenAlex, Crossref, DataCite, PubMed (NCBI), Europe PMC, arXiv, doi.org, DOAJ and, if you add your email, Unpaywall. Only the search terms and the references being checked are sent, never your files or the chat.',
@@ -217,7 +225,31 @@
   // Solo la disponibilidad de las herramientas; las instrucciones del modo
   // académico completo van aparte.
   function systemNote(webEnabled) {
-    return active(webEnabled) ? t('note.academic') : '';
+    if (!active(webEnabled)) return '';
+    return t('note.academic') + '\n\n' + t('note.academic.rules', { style: STYLES[style()] });
+  }
+
+  // ---------- Estilo de cita ----------
+  const STYLES = { apa: 'APA 7', vancouver: 'Vancouver', ieee: 'IEEE', chicago: 'Chicago', iso690: 'ISO 690' };
+  const STYLE_KEY = 'bridgeai.acad.style';
+  const style = () => { const v = localStorage.getItem(STYLE_KEY); return STYLES[v] ? v : 'apa'; };
+
+  // Marca [sin fuente] / [no source] con una insignia discreta.
+  function markNoSource(body) {
+    if (!body) return;
+    const re = /\[(?:sin fuente|no source)\]/gi;
+    for (const n of textNodes(body)) {
+      if (n.parentElement?.closest('.acad-nosrc, code, pre') || !re.test(n.data)) { re.lastIndex = 0; continue; }
+      re.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0, m;
+      while ((m = re.exec(n.data))) {
+        frag.append(n.data.slice(last, m.index), el('span', 'acad-nosrc', m[0]));
+        last = m.index + m[0].length;
+      }
+      frag.append(n.data.slice(last));
+      n.replaceWith(frag);
+    }
   }
 
   function handles(name) { return NAMES.has(name); }
@@ -491,6 +523,7 @@
   function decorate(msgEl, m) {
     if (!m || m.role !== 'assistant' || m.streaming) return;
     const body = msgEl.querySelector(':scope > .body');
+    markNoSource(body);
     if (m.refcheckPending) {
       msgEl.appendChild(el('div', 'acad-refline acad-dim', t('acad.checking')));
       return;
@@ -571,6 +604,22 @@
     lab2.append(el('span', '', t('acad.key')), key);
     root.append(lab2, el('p', 'muted', t('acad.keyHint')));
 
+    const sel = el('select');
+    sel.id = 'acad-style';
+    for (const [k, v] of Object.entries(STYLES)) {
+      const o = el('option', '', v);
+      o.value = k;
+      sel.appendChild(o);
+    }
+    sel.value = style();
+    sel.addEventListener('change', () => {
+      localStorage.setItem(STYLE_KEY, sel.value);
+      call('/bridge/academic', 'PUT', { citation_style: sel.value }).catch(() => {});
+    });
+    const labS = el('label', 'acad-field');
+    labS.append(el('span', '', t('acad.styleLabel')), sel);
+    root.append(labS, el('p', 'muted', t('acad.styleHint')));
+
     const err = el('div', 'error-text');
     const row = el('div', 'fx-actions');
     if (server.has_openalex_key) {
@@ -616,7 +665,11 @@
 
   async function onSettingsOpen() {
     buildSettings();
-    try { server = await call('/bridge/academic'); buildSettings(); } catch { /* sin sesión */ }
+    try {
+      server = await call('/bridge/academic');
+      if (STYLES[server.citation_style] && !localStorage.getItem(STYLE_KEY)) localStorage.setItem(STYLE_KEY, server.citation_style);
+      buildSettings();
+    } catch { /* sin sesión */ }
   }
 
   document.addEventListener('bridgeai:lang', () => {

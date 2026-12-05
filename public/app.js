@@ -859,6 +859,7 @@
         const before = reply.steps.length;
         for (const call of toolCalls) {
           const result = await executeCall(call, reply, paintNow, controller.signal);
+          window.BridgeProvenance?.recordStep?.(reply, reply.steps[reply.steps.length - 1]);
           convo.push({ role: 'tool', tool_call_id: call.id, content: result });
           if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         }
@@ -886,6 +887,7 @@
       if (!reply.reasoning) delete reply.reasoning;
       if (!reply.steps.length) delete reply.steps;
       reply.meta.latency = Date.now() - start;
+      window.BridgeProvenance?.finish?.(reply);
       state.controller = null;
       setBusy(false);
       renderAll();

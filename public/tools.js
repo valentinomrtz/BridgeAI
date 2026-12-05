@@ -65,9 +65,13 @@
         to: str(t('arg.move_path.to')),
       }, ['from', 'to']),
       fn('delete_path', t('tool.delete_path'), { path: str(t('arg.delete_path.path')) }, ['path']),
+      fn('verify_quote', t('tool.verify_quote'), {
+        quote: str(t('arg.verify_quote.quote')),
+        source: str(t('arg.verify_quote.source')),
+      }, ['quote', 'source']),
     ];
   }
-  const FILE_NAMES = ['list_allowed_folders', 'list_directory', 'read_file', 'search_files', 'write_file', 'edit_file', 'create_folder', 'move_path', 'delete_path'];
+  const FILE_NAMES = ['list_allowed_folders', 'list_directory', 'read_file', 'search_files', 'write_file', 'edit_file', 'create_folder', 'move_path', 'delete_path', 'verify_quote'];
 
   const MUTATING = new Set(['write_file', 'edit_file', 'create_folder', 'move_path', 'delete_path']);
 
