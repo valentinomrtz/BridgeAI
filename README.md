@@ -22,6 +22,76 @@ Chat de escritorio, con una estructura parecida a la de Claude, que envía tus m
 
 Casi sin dependencias: Node.js, HTML, CSS y JavaScript sin frameworks, y pdf.js para leer PDF (el lanzador lo instala solo la primera vez).
 
+## Guía de uso
+
+### 1. Instalación (una sola vez)
+
+1. **Node.js 22.** Descarga la versión portátil para Windows (zip x64) desde [nodejs.org](https://nodejs.org/) y descomprímela en `%USERPROFILE%\.node22\`. Debe quedar `%USERPROFILE%\.node22\node-v22.23.5-win-x64\node.exe`. Si usas otra versión u otra carpeta, cambia `$NodeDir` al principio de `launch.ps1`. No uses Node 25 o superior: FreeLLMAPI no lo admite.
+2. **FreeLLMAPI.** Clona [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) en `%USERPROFILE%\freellmapi`, instala sus dependencias y compila el servidor (`npm run build -w server`), siguiendo su README.
+3. **BridgeAI.** Clona o descarga este repositorio en cualquier carpeta.
+4. **Primer arranque.** Ejecuta:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File launch.ps1
+   ```
+
+   La primera vez instala pdf.js; tarda un poco más.
+5. **Cuenta y claves.** Abre el panel de FreeLLMAPI en `http://localhost:3001`, crea tu cuenta y añade en **Keys** las claves de los proveedores gratuitos que quieras usar (Groq, Gemini, OpenRouter…). Sin al menos un proveedor, no responderá ningún modelo.
+6. **Acceso directo (opcional).** En el escritorio: clic derecho → Nuevo → Acceso directo, y como destino:
+
+   ```
+   powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\ruta\a\BridgeAI\launch.ps1"
+   ```
+
+   Como icono puedes usar `bridgeai.ico`.
+
+### 2. Primeros pasos
+
+1. Abre BridgeAI y entra con el **email y la contraseña del panel de FreeLLMAPI**.
+2. Ve a **Instrucciones y ajustes → Apariencia** y elige idioma y tema.
+3. Escribe en el cuadro de abajo y pulsa **Enter**. **Shift+Enter** añade una línea nueva.
+4. El selector de modelo (abajo a la derecha) está en **Automático**: FreeLLMAPI elige un modelo disponible y, si uno falla o se queda sin cuota, pasa al siguiente. Puedes fijar uno concreto, o usar `auto:fast` (rápido) y `auto:coding` (programación).
+5. Arriba a la derecha ves el modelo en uso y cuánto llevas gastado hoy. Al pulsarlo se abre el detalle.
+
+### 3. Qué puedes pedirle
+
+| Quieres… | Cómo |
+|---|---|
+| Preguntar algo actual (noticias, precios, versiones) | Pregunta sin más: busca en internet y cita las fuentes. Se desactiva en *Ajustes → Internet* |
+| Que lea una web o un PDF online | Pega el enlace en el mensaje |
+| Que mire una imagen | Clip 📎, pégala con Ctrl+V o arrástrala a la ventana |
+| Trabajar con archivos de tu PC | Icono de carpeta junto al clip → añade la carpeta. Puede leer y buscar libremente; para crear, editar, mover o borrar te pide permiso y te enseña los cambios antes |
+| Una página, mini-app, gráfico o dibujo | «Hazme una calculadora…», «dibuja un SVG de…». Aparece una tarjeta **Abrir** que muestra el resultado en el panel lateral, desde donde puedes copiarlo o descargarlo |
+| Cálculos exactos o analizar datos | Pega los datos o pídele que los lea de un archivo: ejecuta JavaScript y te enseña el código y el resultado |
+| Respuestas más cortas, más explicadas o más formales | Selector de estilo, junto al de modelo |
+| Que recuerde algo para siempre | «Recuerda que prefiero…». Lo verás y podrás borrarlo en *Ajustes → Memoria* |
+| Corregir lo que preguntaste | Pasa el ratón por tu mensaje → **Editar** → Enviar. Se rehace la respuesta desde ahí |
+| Otra respuesta distinta | Botón ↻ bajo la respuesta |
+| Guardar la conversación | Icono ↓ junto al título del chat → Markdown |
+
+### 4. Personalizar
+
+- **Instrucciones fijas:** en *Ajustes*, texto que el modelo recibe en todos los chats (tono, idioma, quién eres, reglas).
+- **Habilidades:** en *Ajustes → Habilidades* activas o desactivas las incluidas, y creas las tuyas con nombre, descripción e instrucciones. La descripción es lo que el modelo lee para decidir cuándo usar cada una, así que conviene que diga claramente para qué sirve.
+- **Tema e idioma:** en *Ajustes → Apariencia*.
+
+### 5. Buenas prácticas
+
+- Los modelos gratuitos se equivocan más que los de pago: comprueba los datos importantes.
+- Lo que escribes, y lo que el modelo lee de tus archivos o de la memoria, se envía al proveedor que responda. **No autorices carpetas con información privada** ni le des contraseñas.
+- Si un modelo no usa bien las herramientas (internet, archivos, código), cambia a otro más capaz en el selector o usa `auto`.
+
+### 6. Si algo falla
+
+| Problema | Solución |
+|---|---|
+| «No encuentro Node 22» | Revisa la ruta de `$NodeDir` en `launch.ps1` |
+| «FreeLLMAPI no ha arrancado» | Mira `logs/freellmapi.err.log`. Suele faltar compilar el servidor o usar la versión de Node equivocada |
+| No responde ningún modelo, o da error de cuota | Añade o revisa claves en el panel de FreeLLMAPI (Keys) y mira el consumo arriba a la derecha |
+| La sesión caduca | Vuelve a entrar con el email y la contraseña del panel |
+| No encuentra un archivo | Comprueba que la carpeta está en *Carpetas con acceso*: fuera de ellas no puede ver nada |
+| Se queda algo colgado | Ejecuta `stop.ps1` y vuelve a abrir |
+
 ## Cómo funciona
 
 ```
