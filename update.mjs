@@ -54,7 +54,7 @@ export function createUpdater({ root, dataDir, logDir }) {
   }
 
   async function readVersion() {
-    try { return JSON.parse(await readFile(versionFile, 'utf8')); } catch { return null; }
+    try { return JSON.parse((await readFile(versionFile, 'utf8')).replace(/^\uFEFF/, '')); } catch { return null; }
   }
 
   // ---------- Comprobar ----------
