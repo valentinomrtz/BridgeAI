@@ -14,7 +14,9 @@
   const AUTO_KEY = 'bridgeai.refcheck';
   const STORE_KEY = 'bridgeai.refchecks';
   const MAX_AUTO_REFS = 25;
-  const NAMES = new Set(['search_papers', 'get_paper', 'verify_references', 'format_citation', 'check_journal']);
+  const NAMES = new Set(['search_papers', 'get_paper', 'verify_references', 'format_citation', 'check_journal', 'citation_graph', 'search_library', 'add_to_library', 'search_zotero']);
+  // Locales: no usan internet (la biblioteca y Zotero en este equipo).
+  const LOCAL_NAMES = new Set(['search_library', 'add_to_library', 'search_zotero']);
   const STATUS_ICON = { verified: '✅', mismatch: '⚠️', not_found: '❌', retracted: '🚫', unchecked: '❔', error: '❔' };
 
   let enabled = localStorage.getItem(ON_KEY) !== '0';
@@ -28,10 +30,29 @@
     'label.verify_references': 'Verificar referencias',
     'label.format_citation': 'Formatear citas',
     'label.check_journal': 'Comprobar revista',
+    'label.citation_graph': 'Explorar citas',
+    'label.search_library': 'Buscar en mi biblioteca',
+    'label.add_to_library': 'Guardar en biblioteca',
+    'label.search_zotero': 'Buscar en Zotero',
+    'tool.citation_graph': 'Explora la red de citas de un trabajo con OpenAlex: los artículos que lo citan (cited_by) o las referencias de su bibliografía (references), ordenados por número de citas.',
+    'arg.citation_graph.doi': 'DOI del trabajo de partida (también vale PMID, ID de arXiv o ID de OpenAlex W...).',
+    'arg.citation_graph.direction': '"cited_by" = artículos que citan a este; "references" = trabajos que este cita.',
+    'arg.citation_graph.limit': 'Número de resultados (1-25, por defecto 10).',
+    'tool.search_library': 'Busca en la biblioteca local de referencias del usuario (artículos que ha guardado, con sus etiquetas de proyecto y notas). Úsala PRIMERO cuando el usuario hable de «mis artículos», «mi biblioteca» o un proyecto concreto.',
+    'arg.search_library.query': 'Palabras a buscar en título, autores, revista, notas o resumen (vacío = todo).',
+    'arg.search_library.tag': 'Etiqueta de proyecto para filtrar (opcional).',
+    'tool.add_to_library': 'Guarda un artículo en la biblioteca local del usuario. Pasa su DOI (se completan los datos oficiales) o, si no tiene DOI, el objeto paper con título, autores, año y revista. Solo guarda cuando el usuario lo pida o lo apruebe.',
+    'arg.add_to_library.doi': 'DOI del artículo (también vale PMID o ID de arXiv).',
+    'arg.add_to_library.paper': 'Ficha manual: title, authors (lista), year, venue, doi, url. Solo si no hay DOI o viene de search_zotero.',
+    'arg.add_to_library.tags': 'Etiquetas de proyecto (opcional).',
+    'tool.search_zotero': 'Busca en la biblioteca de Zotero del usuario, en este equipo y solo en lectura (necesita Zotero 7 abierto con la API local activada). Devuelve referencias que luego se pueden guardar con add_to_library.',
+    'arg.search_zotero.query': 'Texto a buscar en título, autores o año.',
+    'arg.search_zotero.limit': 'Número de resultados (1-50, por defecto 10).',
+    'note.library': 'Tienes una biblioteca local de referencias del usuario: search_library (buscarla; úsala primero cuando hable de sus artículos o de un proyecto), add_to_library (guardar un artículo por DOI) y search_zotero (leer su Zotero local, solo lectura). citation_graph muestra quién cita a un trabajo y qué cita.',
 
     'tool.search_papers': 'Busca artículos científicos reales en bases académicas (OpenAlex, PubMed, Europe PMC, arXiv). Devuelve título, autores, año, revista, DOI, resumen, número de citas, enlace al PDF en acceso abierto y si está retractado. Úsala para cualquier pregunta científica o académica antes de afirmar nada o de citar: cita solo trabajos que aparezcan en los resultados.',
     'arg.search_papers.query': 'Palabras clave de la búsqueda, mejor en inglés (por ejemplo "intermittent fasting weight loss randomized trial").',
-    'arg.search_papers.source': '"auto" (OpenAlex, y además Europe PMC si es biomedicina), "openalex" (todas las disciplinas), "pubmed" o "europepmc" (biomedicina), "arxiv" (preprints de física, informática, matemáticas…).',
+    'arg.search_papers.source': '"auto" (OpenAlex, y además Europe PMC si es biomedicina), "openalex" (todas las disciplinas), "pubmed" o "europepmc" (biomedicina), "arxiv" (preprints de física, informática, matemáticas…), "semanticscholar" (informática e IA; límite de ~1 consulta por segundo) o "core" (repositorios de acceso abierto).',
     'arg.search_papers.year_from': 'Año mínimo de publicación.',
     'arg.search_papers.year_to': 'Año máximo de publicación.',
     'arg.search_papers.max_results': 'Número de resultados (1-10, por defecto 6).',
@@ -73,9 +94,15 @@
     'acad.inDoaj': 'En DOAJ',
     'acad.notInDoaj': 'No está en DOAJ',
 
+    'acad.styleLabel': 'Estilo de cita',
+    'acad.styleHint': 'Estilo con el que el modelo escribe las referencias académicas.',
+    'acad.nosrc': '[sin fuente]',
+    'note.academic.rules': 'Reglas del modo académico:\n- Cada afirmación factual debe citar su fuente; si no la tienes, escribe "[sin fuente]" justo después de la afirmación.\n- Nunca escribas una referencia que no hayas obtenido con search_papers o get_paper (o que no hayas verificado con verify_references). Si no encuentras fuente, dilo.\n- Indica el tipo de estudio (ECA, observacional, revisión sistemática, metaanálisis, in vitro…), su nivel de evidencia y la incertidumbre; no confundas correlación con causalidad.\n- Haz cálculos y estadística con run_javascript, no de cabeza.\n- Con internet activo, prioriza search_papers sobre web_search para fuentes científicas.\n- Cita en estilo {style} (en el texto y en la lista de referencias); usa format_citation con ese estilo para generar las referencias.',
+    'lib.saveCard': 'Guardar en biblioteca',
+    'lib.savedCard': 'En tu biblioteca',
     'acad.title': 'Fuentes académicas',
     'acad.toggle': 'Permitir que el modelo busque y verifique artículos científicos',
-    'acad.hint': 'Necesita tener activado Internet. Las consultas van solo a estas APIs públicas y gratuitas: OpenAlex, Crossref, DataCite, PubMed (NCBI), Europe PMC, arXiv, doi.org, DOAJ y, si pones tu email, Unpaywall. Se envían las palabras buscadas y las referencias que se comprueban, nunca tus archivos ni el chat.',
+    'acad.hint': 'Necesita tener activado Internet. Las consultas van solo a estas APIs públicas y gratuitas: OpenAlex, Crossref, DataCite, PubMed (NCBI), Europe PMC, arXiv, Semantic Scholar, CORE, doi.org, DOAJ y, si pones tu email, Unpaywall. Zotero se lee solo en este equipo (127.0.0.1). Se envían las palabras buscadas y las referencias que se comprueban, nunca tus archivos ni el chat.',
     'acad.autoToggle': 'Comprobar automáticamente las referencias de cada respuesta',
     'acad.autoHint': 'Al terminar una respuesta, BridgeAI busca los DOI y las referencias que haya escrito el modelo y marca cada una: ✅ verificada, ⚠️ datos distintos, ❌ no encontrada, 🚫 retractada.',
     'acad.email': 'Email (opcional)',
@@ -95,10 +122,29 @@
     'label.verify_references': 'Verify references',
     'label.format_citation': 'Format citations',
     'label.check_journal': 'Check journal',
+    'label.citation_graph': 'Explore citations',
+    'label.search_library': 'Search my library',
+    'label.add_to_library': 'Save to library',
+    'label.search_zotero': 'Search Zotero',
+    'tool.citation_graph': 'Explores the citation network of a work with OpenAlex: the papers that cite it (cited_by) or the references in its bibliography (references), sorted by citation count.',
+    'arg.citation_graph.doi': 'DOI of the starting work (PMID, arXiv ID or OpenAlex ID W... also work).',
+    'arg.citation_graph.direction': '"cited_by" = papers that cite this one; "references" = works this one cites.',
+    'arg.citation_graph.limit': 'Number of results (1-25, default 10).',
+    'tool.search_library': 'Searches the user\'s local reference library (papers they saved, with project tags and notes). Use it FIRST when the user talks about "my papers", "my library" or a specific project.',
+    'arg.search_library.query': 'Words to look for in title, authors, journal, notes or abstract (empty = everything).',
+    'arg.search_library.tag': 'Project tag to filter by (optional).',
+    'tool.add_to_library': 'Saves a paper to the user\'s local library. Pass its DOI (the official data is filled in) or, if it has no DOI, the paper object with title, authors, year and journal. Only save when the user asks or approves.',
+    'arg.add_to_library.doi': 'DOI of the paper (PMID or arXiv ID also work).',
+    'arg.add_to_library.paper': 'Manual record: title, authors (list), year, venue, doi, url. Only if there is no DOI or it comes from search_zotero.',
+    'arg.add_to_library.tags': 'Project tags (optional).',
+    'tool.search_zotero': 'Searches the user\'s Zotero library, on this computer and read-only (needs Zotero 7 open with the local API enabled). Returns references that can then be saved with add_to_library.',
+    'arg.search_zotero.query': 'Text to look for in title, authors or year.',
+    'arg.search_zotero.limit': 'Number of results (1-50, default 10).',
+    'note.library': 'You have the user\'s local reference library: search_library (search it; use it first when they talk about their papers or a project), add_to_library (save a paper by DOI) and search_zotero (read their local Zotero, read-only). citation_graph shows who cites a work and what it cites.',
 
     'tool.search_papers': 'Searches real scientific papers in academic databases (OpenAlex, PubMed, Europe PMC, arXiv). Returns title, authors, year, journal, DOI, abstract, citation count, open-access PDF link and retraction status. Use it for any scientific or academic question before stating anything or citing: cite only works that appear in the results.',
     'arg.search_papers.query': 'Search keywords, preferably in English (for example "intermittent fasting weight loss randomized trial").',
-    'arg.search_papers.source': '"auto" (OpenAlex, plus Europe PMC for biomedicine), "openalex" (all disciplines), "pubmed" or "europepmc" (biomedicine), "arxiv" (preprints in physics, computer science, mathematics…).',
+    'arg.search_papers.source': '"auto" (OpenAlex, plus Europe PMC for biomedicine), "openalex" (all disciplines), "pubmed" or "europepmc" (biomedicine), "arxiv" (preprints in physics, computer science, mathematics…), "semanticscholar" (computer science and AI; about 1 request per second) or "core" (open-access repositories).',
     'arg.search_papers.year_from': 'Earliest publication year.',
     'arg.search_papers.year_to': 'Latest publication year.',
     'arg.search_papers.max_results': 'Number of results (1-10, default 6).',
@@ -140,9 +186,15 @@
     'acad.inDoaj': 'In DOAJ',
     'acad.notInDoaj': 'Not in DOAJ',
 
+    'acad.styleLabel': 'Citation style',
+    'acad.styleHint': 'Style the model uses when writing academic references.',
+    'acad.nosrc': '[no source]',
+    'note.academic.rules': 'Academic mode rules:\n- Every factual claim must cite its source; if you have none, write "[no source]" right after the claim.\n- Never write a reference you did not obtain with search_papers or get_paper (or verify with verify_references). If you find no source, say so.\n- State the study type (RCT, observational, systematic review, meta-analysis, in vitro…), its level of evidence and the uncertainty; do not confuse correlation with causation.\n- Do calculations and statistics with run_javascript, not mentally.\n- When the web is on, prefer search_papers over web_search for scientific sources.\n- Cite in {style} style (in the text and in the reference list); use format_citation with that style to produce references.',
+    'lib.saveCard': 'Save to library',
+    'lib.savedCard': 'In your library',
     'acad.title': 'Academic sources',
     'acad.toggle': 'Allow the model to search and verify scientific papers',
-    'acad.hint': 'Requires Internet to be on. Queries go only to these free public APIs: OpenAlex, Crossref, DataCite, PubMed (NCBI), Europe PMC, arXiv, doi.org, DOAJ and, if you add your email, Unpaywall. Only the search terms and the references being checked are sent, never your files or the chat.',
+    'acad.hint': 'Requires Internet to be on. Queries go only to these free public APIs: OpenAlex, Crossref, DataCite, PubMed (NCBI), Europe PMC, arXiv, Semantic Scholar, CORE, doi.org, DOAJ and, if you add your email, Unpaywall. Zotero is only read on this computer (127.0.0.1). Only the search terms and the references being checked are sent, never your files or the chat.',
     'acad.autoToggle': 'Automatically check the references in each answer',
     'acad.autoHint': 'When an answer finishes, BridgeAI looks for the DOIs and references the model wrote and marks each one: ✅ verified, ⚠️ data differ, ❌ not found, 🚫 retracted.',
     'acad.email': 'Email (optional)',
@@ -193,12 +245,38 @@
 
   function active(webEnabled) { return enabled && webEnabled !== false; }
 
-  function defs(webEnabled) {
-    if (!active(webEnabled)) return [];
+  // Biblioteca y Zotero son locales: no dependen del interruptor de Internet.
+  function localDefs() {
     return [
+      fn('search_library', {
+        query: arg('search_library', 'query', 'string'),
+        tag: arg('search_library', 'tag', 'string'),
+      }),
+      fn('add_to_library', {
+        doi: arg('add_to_library', 'doi', 'string'),
+        paper: arg('add_to_library', 'paper', 'object'),
+        tags: arg('add_to_library', 'tags', 'array', { items: { type: 'string' } }),
+      }),
+      fn('search_zotero', {
+        query: arg('search_zotero', 'query', 'string'),
+        limit: arg('search_zotero', 'limit', 'integer'),
+      }, ['query']),
+    ];
+  }
+
+  function defs(webEnabled) {
+    if (!enabled) return [];
+    if (!active(webEnabled)) return localDefs();
+    return [
+      ...localDefs(),
+      fn('citation_graph', {
+        doi: arg('citation_graph', 'doi', 'string'),
+        direction: arg('citation_graph', 'direction', 'string', { enum: ['cited_by', 'references'] }),
+        limit: arg('citation_graph', 'limit', 'integer'),
+      }, ['doi', 'direction']),
       fn('search_papers', {
         query: arg('search_papers', 'query', 'string'),
-        source: arg('search_papers', 'source', 'string', { enum: ['auto', 'openalex', 'pubmed', 'europepmc', 'arxiv'] }),
+        source: arg('search_papers', 'source', 'string', { enum: ['auto', 'openalex', 'pubmed', 'europepmc', 'arxiv', 'semanticscholar', 'core'] }),
         year_from: arg('search_papers', 'year_from', 'integer'),
         year_to: arg('search_papers', 'year_to', 'integer'),
         max_results: arg('search_papers', 'max_results', 'integer'),
@@ -217,7 +295,32 @@
   // Solo la disponibilidad de las herramientas; las instrucciones del modo
   // académico completo van aparte.
   function systemNote(webEnabled) {
-    return active(webEnabled) ? t('note.academic') : '';
+    if (!enabled) return '';
+    if (!active(webEnabled)) return t('note.library');
+    return t('note.academic') + '\n' + t('note.library') + '\n\n' + t('note.academic.rules', { style: STYLES[style()] });
+  }
+
+  // ---------- Estilo de cita ----------
+  const STYLES = { apa: 'APA 7', vancouver: 'Vancouver', ieee: 'IEEE', chicago: 'Chicago', iso690: 'ISO 690' };
+  const STYLE_KEY = 'bridgeai.acad.style';
+  const style = () => { const v = localStorage.getItem(STYLE_KEY); return STYLES[v] ? v : 'apa'; };
+
+  // Marca [sin fuente] / [no source] con una insignia discreta.
+  function markNoSource(body) {
+    if (!body) return;
+    const re = /\[(?:sin fuente|no source)\]/gi;
+    for (const n of textNodes(body)) {
+      if (n.parentElement?.closest('.acad-nosrc, code, pre') || !re.test(n.data)) { re.lastIndex = 0; continue; }
+      re.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0, m;
+      while ((m = re.exec(n.data))) {
+        frag.append(n.data.slice(last, m.index), el('span', 'acad-nosrc', m[0]));
+        last = m.index + m[0].length;
+      }
+      frag.append(n.data.slice(last));
+      n.replaceWith(frag);
+    }
   }
 
   function handles(name) { return NAMES.has(name); }
@@ -231,6 +334,10 @@
     if (name === 'verify_references') { const n = Array.isArray(a.references) ? a.references.length : 0; return n ? String(n) : ''; }
     if (name === 'format_citation') return [a.style, Array.isArray(a.ids) ? a.ids.length : ''].filter(Boolean).join(' · ');
     if (name === 'check_journal') return String(a.issn || '');
+    if (name === 'citation_graph') return [clip(a.doi, 60), a.direction].filter(Boolean).join(' · ');
+    if (name === 'search_library') return [a.query && `"${clip(a.query, 60)}"`, a.tag && '#' + a.tag].filter(Boolean).join(' ');
+    if (name === 'add_to_library') return clip(a.doi || a.paper?.title || '', 70);
+    if (name === 'search_zotero') return a.query ? `"${clip(a.query, 70)}"` : '';
     return '';
   }
 
@@ -241,6 +348,9 @@
   function summarize(name, r) {
     if (!NAMES.has(name) || !r) return null;
     if (name === 'search_papers') return [t(r.count === 1 ? 'acad.found1' : 'acad.found', { n: r.count ?? 0 }), r.sources?.length ? t('acad.from', { list: r.sources.join(', ') }) : ''].filter(Boolean).join(' · ');
+    if (name === 'citation_graph') return [r.seed?.title && clip(r.seed.title, 80), t(r.count === 1 ? 'acad.found1' : 'acad.found', { n: r.count ?? 0 }), r.total ? '/ ' + r.total : ''].filter(Boolean).join(' · ');
+    if (name === 'search_library' || name === 'search_zotero') return t(r.count === 1 ? 'acad.found1' : 'acad.found', { n: r.count ?? 0 });
+    if (name === 'add_to_library') { const n = (r.added || []).length; const e = (r.already_in_library || []).length; return [...(r.added || []), ...(r.already_in_library || [])].map((x) => clip(x.title, 100)).join('; ') + (n || e ? ` (${n} + ${e})` : ''); }
     if (name === 'get_paper') return [r.title, [r.authors && clip(r.authors, 120), r.year, r.venue].filter(Boolean).join(' · '), r.note].filter(Boolean).join('\n');
     if (name === 'verify_references') return counts(r.summary);
     if (name === 'format_citation') return (r.citations || []).map((c) => c.text || `${c.id}: ${c.error}`).join('\n\n');
@@ -262,17 +372,39 @@
       a: clip(p.authors, 90), y: p.year, v: clip(p.venue, 80),
       oa: safeHref(p.oa_pdf) || undefined, r: p.is_retracted || p.retraction?.status === 'retracted' || undefined,
       c: p.cited_by || undefined,
+      d: p.doi || undefined, pm: p.pmid || undefined, ax: p.arxiv_id || undefined,
     };
   }
   function stepData(name, r) {
     if (!r || !NAMES.has(name)) return undefined;
+    if (name === 'citation_graph' || name === 'search_zotero') return { k: 'papers', items: (r.results || []).slice(0, 25).map(paperItem) };
+    if (name === 'search_library') return { k: 'papers', lib: true, items: (r.results || []).slice(0, 25).map(paperItem) };
     if (name === 'search_papers') return { k: 'papers', items: (r.results || []).slice(0, 10).map(paperItem) };
     if (name === 'get_paper') return { k: 'papers', items: [paperItem(r)] };
     if (name === 'verify_references') return { k: 'verify', items: (r.results || []).slice(0, 25).map(compactCheck) };
     return undefined;
   }
 
-  function papersList(items) {
+  // Botón «Guardar en biblioteca» (la lógica está en library.js).
+  function saveButton(getPaper) {
+    if (!window.BridgeLibrary) return null;
+    const b = el('button', 'acad-save', '＋ ' + t('lib.saveCard'));
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        await BridgeLibrary.add(getPaper());
+        b.textContent = '✓ ' + t('lib.savedCard');
+        b.classList.add('acad-saved');
+      } catch (e) {
+        b.disabled = false;
+        ctx.toast(e.message, 6000);
+      }
+    });
+    return b;
+  }
+
+  function papersList(items, noSave) {
     const list = el('div', 'acad-papers');
     for (const p of items) {
       const row = el('div', 'acad-paper' + (p.r ? ' acad-bad' : ''));
@@ -283,6 +415,8 @@
       if (p.r) meta.appendChild(el('span', 'acad-badge acad-danger', t('acad.retracted')));
       if (p.oa) meta.appendChild(link(p.oa, t('acad.oa'), 'acad-badge acad-ok'));
       row.appendChild(meta);
+      const sb = noSave ? null : saveButton(() => ({ doi: p.d, pmid: p.pm, arxiv_id: p.ax, title: p.t, authors: p.a, year: p.y, venue: p.v, url: p.u, oa_pdf: p.oa }));
+      if (sb) row.appendChild(sb);
       list.appendChild(row);
     }
     return list;
@@ -303,6 +437,10 @@
         m.appendChild(link(it.d ? 'https://doi.org/' + it.d : '', clip(it.t, 140), 'acad-ptitle'));
         const sub = [it.a, it.y].filter(Boolean).join(' · ');
         if (sub) m.appendChild(el('div', 'acad-dim', sub));
+        if (it.s !== 'not_found' && it.s !== 'error') {
+          const sb = saveButton(() => ({ doi: it.d, title: it.t, authors: it.a, year: it.y }));
+          if (sb) m.appendChild(sb);
+        }
       }
       for (const d of it.diff || []) m.appendChild(el('div', 'acad-diff', d));
       for (const n of it.notes || []) m.appendChild(el('div', 'acad-dim', n));
@@ -316,7 +454,7 @@
 
   function stepExtra(step) {
     if (!NAMES.has(step.name) || step.status !== 'ok' || !step.data?.items?.length) return null;
-    if (step.data.k === 'papers') return papersList(step.data.items);
+    if (step.data.k === 'papers') return papersList(step.data.items, step.data.lib);
     if (step.data.k === 'verify') return verifyTable(step.data.items);
     return null;
   }
@@ -343,7 +481,11 @@
   // Parece una referencia bibliográfica: año, autores con iniciales o "et al." y varias partes.
   const YEAR = /\b(19|20)\d{2}\b/;
   const AUTHOR = /(\bet al\b|^[A-ZÁÉÍÓÚÑ][\p{L}'’-]+,?\s(?:[A-Z]\.?\s?-?){1,3}[,.]|^(?:[A-ZÁÉÍÓÚÑ][\p{L}'’-]+\s){1,3}[A-Z]{1,3}[,.]|^[A-ZÁÉÍÓÚÑ][\p{L}'’-]+,\s[A-Z][\p{L}.]*[,.\s])/u;
+  // Las citas dentro del texto, como «(LeCun et al., 2015)», no son referencias: se quitan antes de mirar.
+  // El año de APA «(2015).» no lleva letras y se conserva.
+  const INTEXT = /\([^()]*\p{L}[^()]*\b(?:19|20)\d{2}[a-z]?\)/gu;
   function looksLikeRef(s) {
+    s = s.replace(INTEXT, ' ').trim();
     return s.length >= 40 && s.length <= 700 && YEAR.test(s) && AUTHOR.test(s) && (s.match(/[.]/g) || []).length >= 2;
   }
 
@@ -491,6 +633,7 @@
   function decorate(msgEl, m) {
     if (!m || m.role !== 'assistant' || m.streaming) return;
     const body = msgEl.querySelector(':scope > .body');
+    markNoSource(body);
     if (m.refcheckPending) {
       msgEl.appendChild(el('div', 'acad-refline acad-dim', t('acad.checking')));
       return;
@@ -571,6 +714,22 @@
     lab2.append(el('span', '', t('acad.key')), key);
     root.append(lab2, el('p', 'muted', t('acad.keyHint')));
 
+    const sel = el('select');
+    sel.id = 'acad-style';
+    for (const [k, v] of Object.entries(STYLES)) {
+      const o = el('option', '', v);
+      o.value = k;
+      sel.appendChild(o);
+    }
+    sel.value = style();
+    sel.addEventListener('change', () => {
+      localStorage.setItem(STYLE_KEY, sel.value);
+      call('/bridge/academic', 'PUT', { citation_style: sel.value }).catch(() => {});
+    });
+    const labS = el('label', 'acad-field');
+    labS.append(el('span', '', t('acad.styleLabel')), sel);
+    root.append(labS, el('p', 'muted', t('acad.styleHint')));
+
     const err = el('div', 'error-text');
     const row = el('div', 'fx-actions');
     if (server.has_openalex_key) {
@@ -616,20 +775,24 @@
 
   async function onSettingsOpen() {
     buildSettings();
-    try { server = await call('/bridge/academic'); buildSettings(); } catch { /* sin sesión */ }
+    try {
+      server = await call('/bridge/academic');
+      if (STYLES[server.citation_style] && !localStorage.getItem(STYLE_KEY)) localStorage.setItem(STYLE_KEY, server.citation_style);
+      buildSettings();
+    } catch { /* sin sesión */ }
   }
 
   document.addEventListener('bridgeai:lang', () => {
     if ($('academic-settings')?.childElementCount) buildSettings();
   });
 
-  function init(opts) { Object.assign(ctx, opts || {}); }
+  function init(opts) { Object.assign(ctx, opts || {}); window.BridgeLibrary?.init?.(ctx); }
 
   if (window.BridgeTools) {
     for (const n of NAMES) {
       BridgeTools.ALL_NAMES.add(n);
       // Usan internet: el interruptor de Internet también las bloquea.
-      BridgeTools.WEB_NAMES.add(n);
+      if (!LOCAL_NAMES.has(n)) BridgeTools.WEB_NAMES.add(n);
     }
   }
 

@@ -249,7 +249,7 @@
       for (const m of items) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'm-opt' + (m.id === state.model ? ' sel' : '');
+        b.className = 'm-opt' + (m.id === state.model ? ' sel' : '') + (window.BridgePrivacy?.modelBlocked(m.id) ? ' priv-untrusted' : '');
         b.innerHTML = '<b></b><small></small>';
         b.querySelector('b').textContent = m.name;
         b.querySelector('small').textContent = m.desc || m.id;
@@ -375,6 +375,7 @@
       state.messages = conv.messages || [];
       restoreSteps(conv.id, state.messages);
       state.createPromise = null;
+      window.BridgePrivacy?.onChat(conv.id);
       if (conv.model && conv.model !== 'fusion') { state.model = conv.model; renderModelLabel(); }
       renderAll();
       renderConvs();
@@ -391,6 +392,7 @@
     state.title = '';
     state.messages = [];
     state.createPromise = null;
+    window.BridgePrivacy?.onChat(null);
     state.attachments = [];
     renderAttachments();
     renderAll();
@@ -415,6 +417,7 @@
         const conv = await state.createPromise;
         state.activeId = conv.id;
         state.createPromise = null;
+        window.BridgePrivacy?.onChat(conv.id, true);
       } else {
         await api('/api/conversations/' + state.activeId, { method: 'PUT', body: JSON.stringify(body) });
       }
@@ -460,6 +463,7 @@
         b.textContent = m.content;
         el.appendChild(b);
       }
+      window.BridgeDocs?.renderChips(el, m);
       window.BridgeArtifacts?.userActions(el, m, index);
       return el;
     }
@@ -499,6 +503,8 @@
     if (body.innerHTML) el.appendChild(body);
     window.BridgeArtifacts?.enhance(el, m, index);
     window.BridgeAcademic?.decorate(el, m);
+    window.BridgeDocs?.decorate(el, m);
+    window.BridgeResearch?.decorate(el, m);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
@@ -554,19 +560,29 @@
 
   // ---------- Envío y streaming ----------
   function toContent(m) {
-    if (!m.images?.length) return m.content;
+    // Documentos adjuntos (documents.js): texto de los cortos y referencia a los largos.
+    const text = window.BridgeDocs ? window.BridgeDocs.withDocs(m) : m.content;
+    if (!m.images?.length) return text;
     return [
-      ...(m.content ? [{ type: 'text', text: m.content }] : []),
+      ...(text ? [{ type: 'text', text }] : []),
       ...m.images.map((url) => ({ type: 'image_url', image_url: { url } })),
     ];
   }
 
   async function send() {
     if (state.busy) return stop();
-    const text = $('input').value.trim();
-    if (!text && !state.attachments.length) return;
+    let text = $('input').value.trim();
+    if (!text && !state.attachments.length && !window.BridgeDocs?.count()) return;
+    if (window.BridgeDocs?.busy()) return toast(t('doc.wait'));
+    // Privacidad (privacy.js): modelo de confianza, revisión por pares, adjuntos y datos personales.
+    if (window.BridgePrivacy) {
+      const ok = await window.BridgePrivacy.beforeSend({ text, attachments: state.attachments, model: state.model });
+      if (!ok || state.busy) return;
+      text = ok.text;
+    }
     const userMsg = { role: 'user', content: text };
     if (state.attachments.length) userMsg.images = state.attachments.map((a) => a.url);
+    window.BridgeDocs?.attachTo(userMsg);
     state.messages.push(userMsg);
     $('input').value = '';
     autoGrow();
@@ -660,6 +676,9 @@
     });
     const routed = res.headers.get('X-Routed-Via');
     if (routed) { reply.meta.platform = routed.split('/')[0]; reply.meta.model = routed.split('/').slice(1).join('/'); }
+    // Chat confidencial: cortar si respondió un proveedor que no es de confianza.
+    const privRoute = res.ok && window.BridgePrivacy?.checkRoute(reply.meta);
+    if (privRoute) { res.body?.cancel().catch(() => {}); throw Object.assign(new Error(privRoute), { isApi: true }); }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw Object.assign(new Error(err?.error?.message || t('err.httpFull', { n: res.status })), { isApi: true });
@@ -778,6 +797,8 @@
     try {
       if (!BridgeTools.ALL_NAMES.has(name)) throw new Error(t('err.unknownTool', { name }));
       if (BridgeTools.WEB_NAMES.has(name) && !state.webEnabled) throw new Error(t('err.webOff'));
+      const privBlock = window.BridgePrivacy?.blockTool(name);
+      if (privBlock) throw new Error(privBlock);
       if (BridgeTools.MUTATING.has(name)) {
         step.preview = await bridgeTool(name, args, 'preview');
         step.status = 'pending';
@@ -826,12 +847,15 @@
     const index = state.messages.length - 1;
     setBusy(true);
 
-    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, state.webEnabled), BridgeFeatures.systemNote(), window.BridgeAcademic?.systemNote(state.webEnabled)].filter(Boolean).join('\n\n');
+    // Chat confidencial (privacy.js): sin internet ni memoria.
+    const priv = !!window.BridgePrivacy?.isConfidential();
+    const web = state.webEnabled && !priv;
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, web), BridgeFeatures.systemNote({ noMemory: priv }), window.BridgeAcademic?.systemNote(web)].filter(Boolean).join('\n\n');
     const convo = [
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
     ];
-    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web: state.webEnabled }), ...BridgeFeatures.defs(), ...(window.BridgeAcademic?.defs(state.webEnabled) || [])];
+    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web }), ...BridgeFeatures.defs({ noMemory: priv }), ...(window.BridgeAcademic?.defs(web) || []), ...(window.BridgeDocs?.defs(history) || [])];
 
     const controller = new AbortController();
     state.controller = controller;
@@ -845,10 +869,14 @@
 
     let failedRounds = 0;
     try {
-      for (let round = 0; ; round++) {
+      // Modo Investigación (research.js): canal guiado por el cliente en vez del bucle de herramientas.
+      if (window.BridgeResearch?.claims(history)) await window.BridgeResearch.run({ reply, history, signal: controller.signal, paint, paintNow, web, model: state.model });
+      else for (let round = 0; ; round++) {
         const body = { messages: convo, stream: true };
         if (toolDefs.length) { body.tools = toolDefs; body.tool_choice = 'auto'; }
         if (state.model !== 'auto') body.model = state.model;
+        const privModel = window.BridgePrivacy?.modelError(state.model);
+        if (privModel) throw Object.assign(new Error(privModel), { isApi: true });
         const { text, toolCalls } = await streamOnce(body, controller.signal, reply, paint);
         if (!toolCalls.length) break;
         if (round >= MAX_TOOL_ROUNDS) {
@@ -859,6 +887,7 @@
         const before = reply.steps.length;
         for (const call of toolCalls) {
           const result = await executeCall(call, reply, paintNow, controller.signal);
+          window.BridgeProvenance?.recordStep?.(reply, reply.steps[reply.steps.length - 1]);
           convo.push({ role: 'tool', tool_call_id: call.id, content: result });
           if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         }
@@ -886,13 +915,14 @@
       if (!reply.reasoning) delete reply.reasoning;
       if (!reply.steps.length) delete reply.steps;
       reply.meta.latency = Date.now() - start;
+      window.BridgeProvenance?.finish?.(reply);
       state.controller = null;
       setBusy(false);
       renderAll();
       scrollToBottom();
       await persist();
       // Comprobación automática de las referencias de la respuesta (no bloquea).
-      window.BridgeAcademic?.afterReply(reply, { index, convId: state.activeId, webEnabled: state.webEnabled });
+      window.BridgeAcademic?.afterReply(reply, { index, convId: state.activeId, webEnabled: web });
       if (usageReady) BridgeUsage.refresh(true);
     }
   }
@@ -905,7 +935,7 @@
     updateSendState();
   }
   function updateSendState() {
-    $('send').disabled = !state.busy && !input.value.trim() && !state.attachments.length;
+    $('send').disabled = !state.busy && !input.value.trim() && !state.attachments.length && !window.BridgeDocs?.count();
     $('send').title = t(state.busy ? 'composer.stop' : 'composer.send');
   }
   input.addEventListener('input', autoGrow);
@@ -942,6 +972,7 @@
 
   async function addFiles(files) {
     for (const f of files) {
+      if (window.BridgeDocs?.accepts(f)) { window.BridgeDocs.add(f); continue; }
       if (!f.type.startsWith('image/')) { toast(t('img.onlyImages')); continue; }
       try { state.attachments.push({ id: Math.random().toString(36).slice(2), url: await readImage(f) }); }
       catch (err) { toast(err.message); }
@@ -1053,6 +1084,7 @@
     BridgeFeatures.onSettingsOpen();
     BridgeUpdate.onSettingsOpen();
     window.BridgeAcademic?.onSettingsOpen();
+    window.BridgePrivacy?.onSettingsOpen();
     $('settings').classList.remove('hidden');
     (focusFolders ? $('folder-input') : $('system-prompt')).focus();
   }

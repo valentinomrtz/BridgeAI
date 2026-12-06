@@ -127,7 +127,7 @@ export async function pdfToText(data, startPage = 1, maxPages = MAX_PDF_PAGES) {
     for (let n = start; n <= end; n++) {
       const tc = await (await doc.getPage(n)).getTextContent();
       const text = tc.items.map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-      const block = `--- ${L('Página', 'Page')} ${n} ---\n${text}`;
+      const block = `[p. ${n}]\n${text}`; // marcador citable: el modelo puede citar «p. N»
       bytes += Buffer.byteLength(block);
       if (bytes > MAX_READ_BYTES && parts.length) break;
       parts.push(block);
@@ -372,6 +372,159 @@ export const TOOLS = {
 TOOLS.fetch_url = {
   mutating: false,
   run: (_store, args) => fetchUrl(args || {}),
+};
+
+// ---------- verify_quote: ¿aparece la cita literalmente en el documento? ----------
+const MAX_VQ_FETCH_CALLS = 8;
+
+// Normaliza para comparar: guiones de fin de línea, comillas, guiones, espacios y mayúsculas.
+function normQuote(s) {
+  return String(s ?? '').normalize('NFKC')
+    .replace(/­/g, '')
+    .replace(/(\p{L})[-‐‑]\s*\n\s*(\p{L})/gu, '$1$2')
+    .replace(/[‘’‚‛′`´]/g, "'")
+    .replace(/[“”„‟″«»]/g, '"')
+    .replace(/[‐-―−]/g, '-')
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+const looseKey = (s) => normQuote(s).replace(/[^\p{L}\p{N}]+/gu, '');
+
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// Trozos {page, text} de un contenido que lleva marcadores "[p. N]" (PDF).
+function splitPages(content) {
+  const out = [];
+  const re = /\[p\. (\d+)\]\n/g;
+  let m, last = null;
+  while ((m = re.exec(content))) {
+    if (last) out.push({ page: last.page, text: content.slice(last.end, m.index) });
+    last = { page: Number(m[1]), end: re.lastIndex };
+  }
+  if (last) out.push({ page: last.page, text: content.slice(last.end) });
+  return out.length ? out : [{ page: null, text: content }];
+}
+
+async function loadQuoteSource(store, source) {
+  const src = String(source || '').trim();
+  if (!src) throw new ToolError(L('Falta source (ruta de archivo o URL).', 'source is missing (file path or URL).'));
+  const segs = [];
+  if (/^https?:\/\//i.test(src)) {
+    // Misma ruta (y mismas comprobaciones de seguridad) que fetch_url.
+    let start_char = 0, start_page = 1, calls = 0;
+    for (;;) {
+      const r = await fetchUrl({ url: src, start_char, start_page, max_chars: 60000 });
+      calls++;
+      if (r.type === 'pdf') {
+        const pages = splitPages(r.content || '');
+        segs.push(...pages);
+        const lastP = pages[pages.length - 1]?.page ?? start_page;
+        if (lastP >= r.total_pages || calls >= MAX_VQ_FETCH_CALLS) return { segs, truncated: lastP < r.total_pages, label: r.url };
+        start_page = lastP + 1;
+      } else {
+        segs.push({ page: null, text: r.content || '' });
+        const end = start_char + (r.content || '').length;
+        if (end >= r.total_chars || calls >= MAX_VQ_FETCH_CALLS || !r.content) return { segs, truncated: end < r.total_chars, label: r.url };
+        start_char = end;
+      }
+    }
+  }
+  const t = await resolveSafe(store, src);
+  if (path.extname(t.path).toLowerCase() === '.pdf') {
+    const st = await fs.stat(t.path);
+    if (st.size > 100 * 1024 * 1024) throw new ToolError(L('El PDF es demasiado grande (más de 100 MB).', 'The PDF is too large (over 100 MB).'));
+    let start = 1;
+    for (;;) {
+      const r = await readPdf(t.path, start, MAX_PDF_PAGES);
+      const pages = splitPages(r.content || '');
+      segs.push(...pages);
+      const lastP = pages[pages.length - 1]?.page ?? start;
+      if (lastP >= r.total_pages) return { segs, truncated: false, label: t.path };
+      start = lastP + 1;
+    }
+  }
+  const { text, size } = await readText(t.path);
+  if (size > 20 * 1024 * 1024) throw new ToolError(L('El archivo es demasiado grande (más de 20 MB).', 'The file is too large (over 20 MB).'));
+  return { segs: [{ page: null, text }], truncated: false, label: t.path };
+}
+
+function verifyQuoteIn(segs, quote) {
+  const q = normQuote(quote);
+  const qLoose = looseKey(quote);
+  // Texto unido con el desplazamiento de cada trozo, para citas que cruzan de página.
+  let joined = '';
+  const starts = [];
+  for (const s of segs) { starts.push({ at: joined.length, page: s.page }); joined += normQuote(s.text) + ' '; }
+  const pageAt = (pos) => { let pg = null; for (const x of starts) { if (x.at <= pos) pg = x.page; else break; } return pg; };
+  const excerpt = (pos, len) => joined.slice(Math.max(0, pos), pos + len).trim();
+
+  const idx = joined.indexOf(q);
+  if (idx >= 0) {
+    const p1 = pageAt(idx), p2 = pageAt(idx + q.length - 1);
+    return { found: true, match: 'exact', similarity: 1, page: p1, ...(p2 !== p1 ? { page_end: p2 } : {}), excerpt: excerpt(idx, q.length) };
+  }
+  if (qLoose.length >= 8) {
+    for (const s of segs) {
+      if (looseKey(s.text).includes(qLoose)) return { found: true, match: 'loose', similarity: 0.98, page: s.page, note: L('Coincide salvo diferencias de puntuación o espaciado.', 'Matches apart from punctuation or spacing differences.') };
+    }
+  }
+  // Coincidencia aproximada: ventana deslizante de palabras con más solapamiento.
+  const qw = q.split(' ').filter(Boolean);
+  const dw = joined.split(' ');
+  const n = qw.length;
+  if (!n || dw.length < 1) return { found: false, match: 'none', similarity: 0 };
+  const need = new Map();
+  for (const w of qw) need.set(w, (need.get(w) || 0) + 1);
+  const have = new Map();
+  let score = 0, best = -1, bestAt = 0;
+  const add = (w, d) => {
+    if (!need.has(w)) return;
+    const c = have.get(w) || 0;
+    if (d > 0 && c < need.get(w)) score++;
+    if (d < 0 && c <= need.get(w)) score--;
+    have.set(w, c + d);
+  };
+  for (let i = 0; i < dw.length; i++) {
+    add(dw[i], 1);
+    if (i >= n) add(dw[i - n], -1);
+    const start = Math.max(0, i - n + 1);
+    if (score > best) { best = score; bestAt = start; }
+  }
+  const win = dw.slice(bestAt, bestAt + n).join(' ');
+  let offset = 0;
+  for (let i = 0; i < bestAt; i++) offset += dw[i].length + 1;
+  const sim = win.length <= 3000 && q.length <= 3000 ? 1 - levenshtein(q, win) / Math.max(q.length, win.length) : best / n;
+  const similarity = Math.round(Math.max(0, sim) * 100) / 100;
+  const close = similarity >= 0.5;
+  return {
+    found: false,
+    match: close ? 'approximate' : 'none',
+    similarity,
+    ...(close ? { page: pageAt(offset), closest_text: win.slice(0, 600) } : {}),
+  };
+}
+
+TOOLS.verify_quote = {
+  mutating: false,
+  async run(store, { quote, source } = {}) {
+    if (typeof quote !== 'string' || !quote.trim()) throw new ToolError(L('Falta la cita (quote).', 'The quote is missing.'));
+    const { segs, truncated, label } = await loadQuoteSource(store, source);
+    const r = verifyQuoteIn(segs, quote);
+    const notes = [];
+    if (r.found) notes.push(r.page != null ? L(`La cita aparece en el documento (p. ${r.page}).`, `The quote appears in the document (p. ${r.page}).`) : L('La cita aparece en el documento.', 'The quote appears in the document.'));
+    else if (r.match === 'approximate') notes.push(L('La cita NO aparece literalmente; hay un pasaje parecido (closest_text). No la presentes como cita textual: corrígela o parafrasea.', 'The quote does NOT appear verbatim; there is a similar passage (closest_text). Do not present it as a literal quote: fix it or paraphrase.'));
+    else notes.push(L('La cita no aparece en el documento leído.', 'The quote does not appear in the document that was read.'));
+    if (truncated) notes.push(L('Solo se pudo leer el principio del documento; la cita podría estar más adelante.', 'Only the beginning of the document could be read; the quote might be further on.'));
+    return { source: label, ...r, note: notes.join(' ') };
+  },
 };
 
 export async function runTool(store, name, args, mode) {

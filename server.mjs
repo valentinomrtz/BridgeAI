@@ -9,6 +9,7 @@ import { createFeatures, handleFeatures } from './features.mjs';
 import { L, withLang } from './lang.mjs';
 import { createUpdater } from './update.mjs';
 import { createAcademic } from './academic.mjs';
+import { createDocuments } from './documents.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
@@ -22,6 +23,9 @@ const TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
 };
 
 function proxy(req, res) {
@@ -83,6 +87,9 @@ Object.assign(TOOLS, features.tools);
 // Fuentes académicas: herramientas search_papers, get_paper, verify_references… y /bridge/academic.
 const academic = createAcademic({ dataDir: join(ROOT_DIR, 'data') });
 Object.assign(TOOLS, academic.tools);
+// Documentos adjuntos (PDF, DOCX, TXT, MD, CSV): /bridge/doc y herramienta read_document.
+const documents = createDocuments({ dataDir: join(ROOT_DIR, 'data') });
+Object.assign(TOOLS, documents.tools);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
 
@@ -124,6 +131,53 @@ async function readBody(req, limit = 4 * 1024 * 1024) {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
 }
 
+// Últimas líneas de los registros del servidor, sin claves, tokens ni emails (para «Avisar de un fallo»).
+function redactLog(line) {
+  return line
+    .replace(/Bearer\s+[\w.~+\/=-]+/gi, 'Bearer [oculto]')
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]')
+    .replace(/\b(?:sk|gsk|pk|ghp|gho|github_pat|xox[bp]|AIza)[\w-]{8,}/g, '[clave]')
+    .replace(/\b[A-Fa-f0-9]{32,}\b|\b[\w-]{40,}\b/g, '[oculto]')
+    .replace(/((?:api[_-]?key|token|secret|password|authorization)["']?\s*[:=]\s*)\S+/gi, '$1[oculto]')
+    .slice(0, 300);
+}
+async function logTail(max = 40) {
+  const out = [];
+  for (const name of ['freechat.err.log', 'freechat.log']) {
+    try {
+      const text = await readFile(join(ROOT_DIR, 'logs', name), 'utf8');
+      const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(-Math.ceil(max / 2));
+      if (lines.length) out.push('[' + name + ']', ...lines.map(redactLog));
+    } catch { /* sin registro */ }
+  }
+  return out.slice(-max - 2);
+}
+
+// Revisión de estilo y gramática: único destino externo permitido, LanguageTool (API pública).
+// Solo se usa si el usuario la activa en Ajustes; el navegador no contacta con el servicio directamente.
+const LANGTOOL_URL = 'https://api.languagetool.org/v2/check';
+async function langTool(body) {
+  const text = String(body?.text ?? '').slice(0, 20000);
+  if (!text.trim()) return { matches: [] };
+  const form = new URLSearchParams({ text, language: 'auto', preferredVariants: body?.lang === 'en' ? 'en-US,es-ES' : 'es-ES,en-US' });
+  const r = await fetch(LANGTOOL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: form,
+    signal: AbortSignal.timeout(20000),
+  }).catch((e) => { throw new ToolError(L('No se pudo contactar con LanguageTool: ', 'Could not reach LanguageTool: ') + (e.cause?.code || e.message)); });
+  if (!r.ok) throw new ToolError(L('LanguageTool respondió ', 'LanguageTool replied ') + r.status);
+  const data = await r.json().catch(() => ({}));
+  return {
+    language: { name: data.language?.name, detectedLanguage: { name: data.language?.detectedLanguage?.name } },
+    matches: (data.matches || []).slice(0, 300).map((m) => ({
+      message: m.message, shortMessage: m.shortMessage, offset: m.offset, length: m.length,
+      replacements: (m.replacements || []).slice(0, 5).map((x) => ({ value: x.value })),
+      rule: { id: m.rule?.id, category: { id: m.rule?.category?.id, name: m.rule?.category?.name } },
+    })),
+  };
+}
+
 function bridge(req, res) {
   return withLang(req.headers['x-bridgeai-lang'], () => bridgeInner(req, res));
 }
@@ -132,6 +186,7 @@ async function bridgeInner(req, res) {
   const denied = await authorize(req);
   if (denied) return sendJson(res, 403, { error: denied });
   try {
+    if (req.url.startsWith('/bridge/doc') && await documents.handle(req, res, sendJson)) return;
     if (req.url === '/bridge/folders' && req.method === 'GET') return sendJson(res, 200, { folders: store.folders });
     if (req.url === '/bridge/folders' && req.method === 'PUT') {
       const body = await readBody(req);
@@ -142,6 +197,8 @@ async function bridgeInner(req, res) {
       const result = await runTool(store, name, args, mode === 'preview' ? 'preview' : 'run');
       return sendJson(res, 200, { result });
     }
+    if (req.url === '/bridge/langtool' && req.method === 'POST') return sendJson(res, 200, await langTool(await readBody(req, 128 * 1024)));
+    if (req.url === '/bridge/logtail' && req.method === 'GET') return sendJson(res, 200, { lines: await logTail() });
     if (await updater.handle(req, (status, body) => (sendJson(res, status, body), true), server)) return;
     if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     if (await academic.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
@@ -159,7 +216,7 @@ async function bridgeInner(req, res) {
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/bridge/')) return bridge(req, res);
   if (req.url.startsWith('/api/') || req.url.startsWith('/v1/')) return proxy(req, res);
-  if (req.url === '/freechat-health') { res.writeHead(200).end('ok'); return; }
+  if (req.url === '/freechat-health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('ok'); return; }
   serveStatic(req, res);
 });
 

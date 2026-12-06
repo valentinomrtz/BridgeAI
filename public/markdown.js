@@ -8,10 +8,38 @@
     return /^(https?:|mailto:)/i.test(u) ? esc(u) : null;
   }
 
+  const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+
+  // Una fórmula (texto ya escapado) -> HTML de KaTeX; sin KaTeX, el código fuente en <code>.
+  function renderMath(src, display) {
+    const tex = unesc(src).replace(/\s*\n\s*/g, ' ').trim();
+    if (window.katex && typeof window.katex.renderToString === 'function') {
+      try { return window.katex.renderToString(tex, { displayMode: display, throwOnError: false, trust: false, strict: 'ignore' }).replace(/\n/g, ' '); }
+      catch { /* cae al código fuente */ }
+    }
+    return `<code>${src}</code>`;
+  }
+
+  // Protege las fórmulas con marcadores para que _ y * no se tomen por énfasis.
+  // Orden: $$..$$ y \[..\] (bloque), \(..\), \ce{..} y $..$ (en línea).
+  // "$5 y $10" no cuenta: tras el $ de apertura no hay espacio, antes del de cierre
+  // tampoco, y tras el de cierre no hay un dígito.
+  function protectMath(s, maths) {
+    const keep = (src, display) => { maths.push(renderMath(src, display)); return '\u0001' + (maths.length - 1) + '\u0001'; };
+    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => keep(m, true));
+    s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => keep(m, true));
+    s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => keep(m, false));
+    s = s.replace(/(^|[^\\$\w])\$(?![\s$])((?:\\.|[^$\n\\])+?)(?<![\s\\])\$(?!\d)/g, (_, pre, m) => pre + keep(m, false));
+    s = s.replace(/\\ce\{(?:[^{}]|\{[^{}]*\})*\}/g, (m) => keep(m, false));
+    return s;
+  }
+
   // Formato en línea sobre texto YA escapado.
   function inline(text) {
     const codes = [];
+    const maths = [];
     let s = text.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = protectMath(s, maths);
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => {
       const u = safeUrl(url); return u ? `<a href="${u}" target="_blank" rel="noopener">${alt || 'imagen'}</a>` : m;
     });
@@ -26,6 +54,7 @@
     s = s.replace(/(^|[^_\w])_([^_\n]+)_(?![_\w])/g, '$1<em>$2</em>');
     s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
     s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+    s = s.replace(/\u0001(\d+)\u0001/g, (_, i) => maths[+i]);
     return s;
   }
 

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  windows-install:
+    # Ejecuta de verdad install.ps1 (Node portátil, FreeLLMAPI, accesos directos) y arranca la app.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      BRIDGEAI_CI: '1'   # install.ps1: sin pausa final ni navegador
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run install.ps1
+        shell: pwsh
+        run: |
+          # Los servidores que arranca el instalador heredan la salida: con una tubería el paso
+          # no terminaría nunca. Se espera solo al proceso del instalador y se lee el log después.
+          $p = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'install.ps1' `
+            -RedirectStandardOutput install.log -RedirectStandardError install.err.log -NoNewWindow -PassThru
+          $null = $p.Handle
+          $p.WaitForExit()
+          Get-Content install.log, install.err.log -ErrorAction SilentlyContinue
+          if (Select-String -Path install.log -Pattern '^ERROR:' -Quiet) { throw 'install.ps1 reported an error' }
+
+      - name: Check BridgeAI (3010) and FreeLLMAPI (3001)
+        shell: pwsh
+        run: |
+          function Wait-Ok([string]$Url, [int]$Seconds) {
+            $end = (Get-Date).AddSeconds($Seconds)
+            while ((Get-Date) -lt $end) {
+              try { $r = Invoke-WebRequest $Url -UseBasicParsing -TimeoutSec 5; return $r } catch { Start-Sleep -Seconds 2 }
+            }
+            throw "No responde: $Url"
+          }
+          function Text($r) { if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content } }
+          $chat = Wait-Ok 'http://127.0.0.1:3010/freechat-health' 90
+          if ((Text $chat).Trim() -ne 'ok') { throw "freechat-health devolvio: $($chat.Content)" }
+          $page = Wait-Ok 'http://127.0.0.1:3010/' 30
+          if ((Text $page) -notmatch 'app\.js') { throw 'index.html no parece el de BridgeAI' }
+          $api = Wait-Ok 'http://127.0.0.1:3001/api/auth/status' 90
+          Write-Host "FreeLLMAPI: $($api.StatusCode) $(Text $api)"
+          # Sin sesion, /bridge/* debe rechazar.
+          try { Invoke-WebRequest 'http://127.0.0.1:3010/bridge/folders' -UseBasicParsing | Out-Null; throw 'bridge sin token deberia dar 403' }
+          catch { if ($_.Exception.Response.StatusCode.value__ -ne 403) { throw } }
+
+      - name: Collect logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          Copy-Item install.log ci-logs -ErrorAction SilentlyContinue
+          Copy-Item logs\* ci-logs -ErrorAction SilentlyContinue
+          Copy-Item "$HOME\BridgeAI\logs\*" ci-logs -ErrorAction SilentlyContinue
+          Get-ChildItem "$HOME\freellmapi" -Filter '*.log' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 | Copy-Item -Destination ci-logs -ErrorAction SilentlyContinue
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-install-logs
+          path: ci-logs/
+          if-no-files-found: ignore

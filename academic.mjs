@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { ToolError } from './tools.mjs';
 import { isPrivateAddress } from './web.mjs';
 import { L, getLang } from './lang.mjs';
+import { createLibrary, normalizePaper, cleanTags } from './library.mjs';
 
 const UA = 'BridgeAI (academic assistant)';
 const TIMEOUT_MS = 20_000;
@@ -36,6 +37,8 @@ const HOSTS = {
   'doi.org': { conc: 2, gap: 500, name: 'doi.org' },
   'doaj.org': { conc: 1, gap: 500, name: 'DOAJ' },
   'api.unpaywall.org': { conc: 2, gap: 500, name: 'Unpaywall' },
+  'api.semanticscholar.org': { conc: 1, gap: 1100, name: 'Semantic Scholar' }, // sin clave: ~1 petición/s
+  'api.core.ac.uk': { conc: 1, gap: 1000, name: 'CORE' },                    // v3, funciona sin clave (con límites)
   // Destinos de las redirecciones de doi.org (negociación de contenido).
   'data.crosscite.org': { conc: 2, gap: 500, name: 'DataCite' },
   'data.datacite.org': { conc: 2, gap: 500, name: 'DataCite' },
@@ -437,6 +440,47 @@ function fromEuropePmc(r) {
   };
 }
 
+const S2_FIELDS = 'title,authors,year,venue,externalIds,abstract,citationCount,openAccessPdf,publicationTypes,url';
+function fromSemanticScholar(p) {
+  if (!p?.title) return null;
+  const ext = p.externalIds || {};
+  const doi = ext.DOI ? cleanDoi(ext.DOI) : null;
+  return {
+    title: stripTags(p.title),
+    authors: (p.authors || []).map((a) => a.name).filter(Boolean),
+    year: p.year || null,
+    venue: p.venue || '',
+    doi: doi || undefined,
+    pmid: ext.PubMed ? String(ext.PubMed) : undefined,
+    arxiv_id: ext.ArXiv || undefined,
+    type: (p.publicationTypes || [])[0] || undefined,
+    cited_by: p.citationCount,
+    oa_pdf: p.openAccessPdf?.url || undefined,
+    abstract: p.abstract ? clip(p.abstract, ABSTRACT_SEARCH) : undefined,
+    url: doi ? 'https://doi.org/' + doi : p.url,
+    source: 'semanticscholar',
+  };
+}
+
+function fromCore(w) {
+  if (!w?.title) return null;
+  const doi = w.doi ? cleanDoi(w.doi) : null;
+  const dl = String(w.downloadUrl || '');
+  return {
+    title: stripTags(w.title),
+    authors: (w.authors || []).map((a) => a.name).filter(Boolean),
+    year: Number(w.yearPublished) || null,
+    venue: (w.journals || [])[0]?.title || w.publisher || '',
+    doi: doi || undefined,
+    type: w.documentType || undefined,
+    cited_by: w.citationCount || undefined,
+    oa_pdf: /^https:\/\//i.test(dl) ? dl : undefined,
+    abstract: w.abstract ? clip(stripTags(w.abstract), ABSTRACT_SEARCH) : undefined,
+    url: doi ? 'https://doi.org/' + doi : (w.links || []).map((l) => l.url).find((u) => /^https:\/\//i.test(u || '')) || (w.id ? 'https://core.ac.uk/works/' + w.id : undefined),
+    source: 'core',
+  };
+}
+
 function parseArxiv(xml) {
   return xml.split(/<entry>/).slice(1).map((e) => {
     const idUrl = stripTags(tag(e, 'id'));
@@ -574,6 +618,19 @@ export function createAcademic({ dataDir }) {
     const d = await getJson(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${qs({ query, format: 'json', resultType: 'core', pageSize: o.n })}`);
     return (d?.resultList?.result || []).map(fromEuropePmc);
   }
+  async function searchSemanticScholar(q, o) {
+    const yr = o.year_from || o.year_to ? `${o.year_from || ''}-${o.year_to || ''}` : undefined;
+    const d = await getJson(`https://api.semanticscholar.org/graph/v1/paper/search?${qs({ query: q, limit: o.n, fields: S2_FIELDS, year: yr })}${o.open_access_only ? '&openAccessPdf' : ''}`);
+    return (d?.data || []).map(fromSemanticScholar).filter(Boolean);
+  }
+  async function searchCore(q, o) {
+    let query = q;
+    if (o.year_from || o.year_to) query += ` AND yearPublished>=${o.year_from || 1000} AND yearPublished<=${o.year_to || 3000}`;
+    const d = await getJson(`https://api.core.ac.uk/v3/search/works?${qs({ q: query, limit: o.n })}`);
+    let r = (d?.results || []).map(fromCore).filter(Boolean);
+    if (o.open_access_only) r = r.filter((x) => x.oa_pdf);
+    return r;
+  }
   async function searchArxiv(q, o) {
     const words = tokens(q).slice(0, 12);
     if (!words.length) return [];
@@ -588,11 +645,11 @@ export function createAcademic({ dataDir }) {
     if (!q) throw new ToolError(L('Falta la consulta (query).', 'The query is missing.'));
     const year = (v) => { const n = Number(v); return Number.isInteger(n) && n > 1500 && n < 3000 ? n : undefined; };
     const o = { n: Math.max(1, Math.min(Number(args?.max_results) || 6, MAX_RESULTS)), year_from: year(args?.year_from), year_to: year(args?.year_to), open_access_only: args?.open_access_only === true };
-    const src = ['openalex', 'pubmed', 'europepmc', 'arxiv', 'crossref', 'auto'].includes(args?.source) ? args.source : 'auto';
+    const src = ['openalex', 'pubmed', 'europepmc', 'arxiv', 'crossref', 'semanticscholar', 'core', 'auto'].includes(args?.source) ? args.source : 'auto';
     let results, used = [];
     const notes = [];
     if (src === 'auto') {
-      const tasks = [searchOpenAlex(q, o).then((r) => (used.push('openalex'), r)).catch(() => searchCrossref(q, o).then((r) => (used.push('crossref'), notes.push(L('OpenAlex no respondió; se ha usado Crossref.', 'OpenAlex did not respond; Crossref was used.')), r)))];
+      const tasks = [searchOpenAlex(q, o).then((r) => (used.push('openalex'), r)).catch(() => searchCrossref(q, o).then((r) => (used.push('crossref'), notes.push(L('OpenAlex no respondió; se ha usado Crossref.', 'OpenAlex did not respond; Crossref was used.')), r)).catch(() => searchSemanticScholar(q, o).then((r) => (used.push('semanticscholar'), notes.push(L('OpenAlex y Crossref no respondieron; se ha usado Semantic Scholar.', 'OpenAlex and Crossref did not respond; Semantic Scholar was used.')), r))))];
       if (BIOMED_RE.test(q)) tasks.push(searchEuropePmc(q, { ...o, n: Math.ceil(o.n / 2) }).then((r) => (used.push('europepmc'), r)).catch(() => []));
       const [a, b = []] = await Promise.all(tasks);
       // Intercalar y quitar duplicados por DOI o título.
@@ -607,7 +664,7 @@ export function createAcademic({ dataDir }) {
       }
       results = results.slice(0, o.n);
     } else {
-      const fn = { openalex: searchOpenAlex, pubmed: searchPubmed, europepmc: searchEuropePmc, arxiv: searchArxiv, crossref: searchCrossref }[src];
+      const fn = { openalex: searchOpenAlex, pubmed: searchPubmed, europepmc: searchEuropePmc, arxiv: searchArxiv, crossref: searchCrossref, semanticscholar: searchSemanticScholar, core: searchCore }[src];
       results = await fn(q, o);
       used = [src];
     }
@@ -623,7 +680,7 @@ export function createAcademic({ dataDir }) {
   }
 
   // --- Ficha ---
-  async function getPaper(args) {
+  async function getPaper(args, { full = false } = {}) {
     const raw = String(args?.id ?? args?.doi ?? '').trim();
     const id = parseId(raw);
     if (!id) throw new ToolError(L(`No reconozco el identificador "${oneLine(raw, 80)}". Usa un DOI (10.xxxx/...), un PMID, un PMCID o un ID de arXiv.`, `Unrecognized identifier "${oneLine(raw, 80)}". Use a DOI (10.xxxx/...), a PMID, a PMCID or an arXiv ID.`));
@@ -690,7 +747,7 @@ export function createAcademic({ dataDir }) {
     const up = doi ? await unpaywall(doi) : null;
     if (up) { used.push('unpaywall'); out.is_oa = up.is_oa; out.oa_status = up.oa_status; out.oa_pdf ||= up.oa_pdf; }
     out.abstract = out.abstract ? clip(out.abstract, ABSTRACT_PAPER) : undefined;
-    out.authors = authorsShort(out.authors, 15);
+    out.authors = full ? (out.authors || []) : authorsShort(out.authors, 15);
     delete out.first_author_family;
     delete out.source;
     out.doi = doi || out.doi;
@@ -941,24 +998,208 @@ export function createAcademic({ dataDir }) {
     return out;
   }
 
+  // --- Explorar citas (OpenAlex) ---
+  async function citationGraph(args) {
+    const dir = args?.direction === 'references' ? 'references' : 'cited_by';
+    const limit = Math.max(1, Math.min(Number(args?.limit) || 10, 25));
+    const raw = String(args?.doi ?? args?.id ?? '').trim();
+    const id = parseId(raw);
+    const wid = /^W\d{3,}$/i.test(raw) ? raw.toUpperCase() : null;
+    if (!id && !wid) throw new ToolError(L(`No reconozco el identificador "${oneLine(raw, 80)}". Usa un DOI (10.xxxx/...), un PMID, un ID de arXiv o un ID de OpenAlex (W...).`, `Unrecognized identifier "${oneLine(raw, 80)}". Use a DOI (10.xxxx/...), a PMID, an arXiv ID or an OpenAlex ID (W...).`));
+    const key = wid || (id.type === 'doi' ? 'doi:' + id.id : id.type === 'pmid' ? 'pmid:' + id.id : id.type === 'arxiv' ? 'doi:' + (id.doi || '10.48550/arxiv.' + id.id.replace(/v\d+$/, '').toLowerCase()) : null);
+    if (!key) throw new ToolError(L('Para explorar citas usa un DOI, PMID, ID de arXiv o ID de OpenAlex.', 'To explore citations use a DOI, PMID, arXiv ID or OpenAlex ID.'));
+    const seed = await getJson(`https://api.openalex.org/works/${encodeURIComponent(key).replace(/%3A/g, ':')}?${qs({ select: 'id,doi,display_name,publication_year,cited_by_count,referenced_works_count,referenced_works', ...oaAuth() })}`);
+    if (!seed) throw new ToolError(L(`OpenAlex no tiene ese trabajo (${oneLine(raw, 80)}).`, `OpenAlex does not have that work (${oneLine(raw, 80)}).`));
+    const short = String(seed.id).replace('https://openalex.org/', '');
+    let works = [];
+    if (dir === 'cited_by') {
+      const d = await getJson(`https://api.openalex.org/works?${qs({ filter: 'cites:' + short, sort: 'cited_by_count:desc', 'per-page': limit, select: OA_SELECT, ...oaAuth() })}`);
+      works = d?.results || [];
+    } else {
+      const refs = (seed.referenced_works || []).map((u) => String(u).replace('https://openalex.org/', '')).filter((x) => /^W\d+$/.test(x));
+      // OpenAlex limita el filtro "|" a 100 identificadores.
+      if (refs.length) {
+        const d = await getJson(`https://api.openalex.org/works?${qs({ filter: 'openalex_id:' + refs.slice(0, 100).join('|'), sort: 'cited_by_count:desc', 'per-page': limit, select: OA_SELECT, ...oaAuth() })}`);
+        works = d?.results || [];
+      }
+    }
+    const total = dir === 'cited_by' ? seed.cited_by_count : seed.referenced_works_count;
+    return {
+      seed: { title: stripTags(seed.display_name || ''), year: seed.publication_year || undefined, doi: seed.doi ? cleanDoi(seed.doi) || undefined : undefined, openalex_id: short, cited_by_count: seed.cited_by_count, references_count: seed.referenced_works_count },
+      direction: dir,
+      total,
+      count: works.length,
+      results: works.map((w) => compact(fromOpenAlex(w))),
+      note: L(
+        dir === 'cited_by' ? 'Trabajos que citan al de partida, ordenados por número de citas. Datos de OpenAlex.' : 'Trabajos que el de partida cita en su bibliografía, ordenados por número de citas. Datos de OpenAlex.',
+        dir === 'cited_by' ? 'Works that cite the starting paper, sorted by citation count. Data from OpenAlex.' : 'Works the starting paper cites in its bibliography, sorted by citation count. Data from OpenAlex.'),
+    };
+  }
+
+  // --- Biblioteca local ---
+  const library = createLibrary({ dataDir, cslToRis });
+
+  async function paperForLibrary(args) {
+    const tags = cleanTags(args?.tags ?? args?.tag);
+    const given = args?.paper && typeof args.paper === 'object' ? args.paper : args?.title ? args : null;
+    const doi = cleanDoi(args?.doi || given?.doi || '');
+    let rec = null, warn;
+    if (doi && !args?.offline && given?.source !== 'zotero') {
+      try { rec = await getPaper({ id: doi }, { full: true }); }
+      catch (e) { if (!given?.title) throw e; warn = e.message; }
+    }
+    const merged = rec ? { ...(given || {}), ...rec } : given;
+    if (!merged?.title) throw new ToolError(L('Falta doi o paper (con al menos el título).', 'doi or paper (with at least the title) is missing.'));
+    return { paper: merged, tags, warn };
+  }
+  const libView = (it) => ({ ...it, abstract: it.abstract ? clip(it.abstract, 600) : undefined });
+
+  async function addToLibrary(args) {
+    const list = Array.isArray(args?.papers) && args.papers.length ? args.papers : [args];
+    const papers = [];
+    const warnings = [];
+    for (const a of list.slice(0, 50)) {
+      const src = a?.paper || a?.doi || a?.title === undefined ? a : { paper: a };
+      try {
+        const r = await paperForLibrary({ ...src, offline: args?.offline, tags: src?.tags ?? args?.tags });
+        papers.push(r.paper);
+        if (r.warn) warnings.push(r.warn);
+      } catch (e) { if (list.length === 1) throw e; warnings.push(e.message); }
+    }
+    const tags = cleanTags(args?.tags ?? args?.tag);
+    const { added, existing } = library.add(papers, tags);
+    return { added: added.map(libView), already_in_library: existing.map(libView), total_in_library: library.count, warnings: warnings.length ? warnings : undefined, note: L('Guardado en tu biblioteca local (data/library.json).', 'Saved to your local library (data/library.json).') };
+  }
+
+  async function searchLibrary(args) {
+    const limit = Math.max(1, Math.min(Number(args?.limit) || 10, 50));
+    const r = library.list({ q: oneLine(args?.query, 300), tag: args?.tag ? String(args.tag) : undefined, limit });
+    return {
+      count: r.items.length, total_matches: r.total, library_size: library.count,
+      results: r.items.map((it) => ({ title: it.title, authors: authorsShort(it.authors), year: it.year ?? undefined, venue: it.venue || undefined, doi: it.doi || undefined, tags: it.tags?.length ? it.tags : undefined, notes: it.notes ? clip(it.notes, 400) : undefined, abstract: it.abstract ? clip(it.abstract, 500) : undefined, oa_pdf: it.oa_pdf || undefined, url: it.url || undefined, source: 'library' })),
+      note: r.total ? L('Son referencias guardadas por el usuario en su biblioteca: úsalas primero y cita solo lo que aparezca aquí o en otras herramientas.', 'These are references the user saved in their library: use them first and cite only what appears here or in other tools.') : L('No hay coincidencias en la biblioteca; prueba search_papers.', 'No matches in the library; try search_papers.'),
+    };
+  }
+
+  async function citeLibrary(body) {
+    const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+    const style = String(body?.style || 'apa').toLowerCase();
+    const sel = library.byIds(ids);
+    if (!ids.length || !sel.length) throw new ToolError(L('Elige al menos una referencia.', 'Choose at least one reference.'));
+    if (style === 'bibtex' || style === 'ris') return { style, citations: [{ id: 'all', text: library.exportText(style, sel.map((x) => x.id)).text }] };
+    const out = [];
+    for (const it of sel.slice(0, MAX_IDS)) {
+      let text = '';
+      if (it.doi) {
+        const r = await formatCitation({ ids: [it.doi], style }).catch(() => null);
+        text = r?.citations?.[0]?.text || '';
+      }
+      out.push({ id: it.id, text: text || library.plainCitation(it) });
+    }
+    return { style, citations: out };
+  }
+
+  // --- Zotero (solo lectura, API local de Zotero 7) ---
+  // Dirección FIJA: nunca se acepta otra del modelo ni del usuario.
+  const ZOTERO_BASE = 'http://127.0.0.1:23119/api/users/0/items';
+  const zoteroHelp = () => L(
+    'No se pudo leer Zotero. Abre Zotero 7 (o superior) y activa Ajustes > Avanzado > «Permitir que otras aplicaciones de este equipo se comuniquen con Zotero». BridgeAI solo lee en http://127.0.0.1:23119.',
+    'Could not read Zotero. Open Zotero 7 (or later) and enable Settings > Advanced > "Allow other applications on this computer to communicate with Zotero". BridgeAI only reads from http://127.0.0.1:23119.');
+  function fromZotero(d) {
+    const x = d?.data;
+    if (!x || /^(attachment|note|annotation)$/.test(x.itemType || '') || !x.title) return null;
+    const date = String(x.date || '');
+    return {
+      title: stripTags(x.title),
+      authors: (x.creators || []).filter((c) => !c.creatorType || c.creatorType === 'author').map((c) => (c.lastName ? c.lastName + (c.firstName ? ', ' + c.firstName : '') : c.name)).filter(Boolean),
+      year: Number(date.match(/\b(1[5-9]|20)\d{2}\b/)?.[0]) || null,
+      venue: x.publicationTitle || x.proceedingsTitle || x.bookTitle || x.websiteTitle || x.repository || '',
+      volume: x.volume, issue: x.issue, pages: x.pages, publisher: x.publisher,
+      doi: cleanDoi(x.DOI || x.extra?.match?.(/DOI:\s*(\S+)/i)?.[1] || '') || undefined,
+      type: x.itemType,
+      abstract: x.abstractNote ? clip(x.abstractNote, 2500) : undefined,
+      url: /^https:\/\//i.test(x.url || '') ? x.url : undefined,
+      tags: (x.tags || []).map((t) => t.tag).filter(Boolean).slice(0, 10),
+      source: 'zotero',
+    };
+  }
+  async function searchZotero(args) {
+    const q = oneLine(args?.query ?? args?.q, 300);
+    const limit = Math.max(1, Math.min(Number(args?.limit) || 10, 50));
+    const url = `${ZOTERO_BASE}?${qs({ q: q || undefined, limit: Math.min(limit * 2, 100), format: 'json', sort: 'dateModified', direction: 'desc' })}`;
+    let res, text;
+    try {
+      res = await fetch(url, { redirect: 'error', headers: { 'User-Agent': UA, Accept: 'application/json', 'Zotero-API-Version': '3' }, signal: AbortSignal.timeout(8000) });
+      text = await res.text();
+    } catch { throw new ToolError(zoteroHelp()); }
+    if (res.status === 403 || res.status === 404 || res.status === 501) throw new ToolError(zoteroHelp());
+    if (res.status !== 200) throw new ToolError(L(`Zotero respondió con un error ${res.status}.`, `Zotero responded with error ${res.status}.`));
+    let arr;
+    try { arr = JSON.parse(text.slice(0, MAX_BYTES)); } catch { throw new ToolError(zoteroHelp()); }
+    const results = (Array.isArray(arr) ? arr : []).map(fromZotero).filter(Boolean).slice(0, limit);
+    return {
+      query: q, count: results.length, results: results.map((r) => ({ ...compact(r), tags: r.tags?.length ? r.tags : undefined, venue: r.venue || undefined, volume: r.volume || undefined, issue: r.issue || undefined, pages: r.pages || undefined, publisher: r.publisher || undefined, authors: r.authors })),
+      note: L('Referencias de la biblioteca local de Zotero (solo lectura). Para guardarlas en BridgeAI usa add_to_library con el campo paper.', 'References from the local Zotero library (read-only). To save them in BridgeAI use add_to_library with the paper field.'),
+    };
+  }
+
   const tools = {
     search_papers: { mutating: false, run: (_s, a) => searchPapers(a || {}) },
     get_paper: { mutating: false, run: (_s, a) => getPaper(a || {}) },
     verify_references: { mutating: false, run: (_s, a) => verifyReferences(a || {}) },
     format_citation: { mutating: false, run: (_s, a) => formatCitation(a || {}) },
     check_journal: { mutating: false, run: (_s, a) => checkJournal(a || {}) },
+    citation_graph: { mutating: false, run: (_s, a) => citationGraph(a || {}) },
+    search_library: { mutating: false, run: (_s, a) => searchLibrary(a || {}) },
+    add_to_library: { mutating: false, run: (_s, a) => addToLibrary(a || {}) },
+    search_zotero: { mutating: false, run: (_s, a) => searchZotero(a || {}) },
   };
 
-  // Rutas /bridge/academic (GET/PUT ajustes). Devuelve undefined si no es suya.
+  // Rutas /bridge/academic, /bridge/library* y /bridge/zotero. Devuelve undefined si no son suyas.
   async function handle(req, readBody, send) {
-    const url = new URL(req.url, 'http://x').pathname;
-    if (url !== '/bridge/academic') return undefined;
-    if (req.method === 'GET') return send(200, view());
-    if (req.method === 'PUT') return send(200, update(await readBody(req, 64 * 1024)));
+    const u = new URL(req.url, 'http://x');
+    const url = u.pathname;
+    if (url === '/bridge/academic') {
+      if (req.method === 'GET') return send(200, view());
+      if (req.method === 'PUT') return send(200, update(await readBody(req, 64 * 1024)));
+      return undefined;
+    }
+    if (url === '/bridge/library') {
+      if (req.method === 'GET') {
+        const r = library.list({ q: u.searchParams.get('q') || '', tag: u.searchParams.get('tag') || undefined });
+        return send(200, { total: library.count, matches: r.total, items: r.items, tags: library.tagList() });
+      }
+      if (req.method === 'POST') {
+        const body = await readBody(req, 2 * 1024 * 1024);
+        return send(200, await addToLibrary(body));
+      }
+      if (req.method === 'PUT') {
+        const body = await readBody(req, 256 * 1024);
+        const ids = Array.isArray(body.ids) ? body.ids.map(String) : [String(body.id || '')];
+        // Etiquetas sobre varias referencias: add_tags / remove_tags.
+        if (body.add_tags !== undefined || body.remove_tags !== undefined) {
+          const add = cleanTags(body.add_tags), rm = new Set(cleanTags(body.remove_tags).map((t) => t.toLowerCase()));
+          for (const it of library.byIds(ids)) library.update(it.id, { tags: [...(it.tags || []).filter((t) => !rm.has(t.toLowerCase())), ...add] });
+          return send(200, { ok: true });
+        }
+        return send(200, { item: library.update(ids[0], body) });
+      }
+      if (req.method === 'DELETE') {
+        const ids = (u.searchParams.get('id') || '').split(',').filter(Boolean);
+        return send(200, { removed: library.remove(ids), total: library.count });
+      }
+      return undefined;
+    }
+    if (url === '/bridge/library/export' && req.method === 'GET') {
+      const ids = (u.searchParams.get('ids') || '').split(',').filter(Boolean);
+      return send(200, library.exportText(u.searchParams.get('format') === 'ris' ? 'ris' : 'bibtex', ids));
+    }
+    if (url === '/bridge/library/cite' && req.method === 'POST') return send(200, await citeLibrary(await readBody(req, 64 * 1024)));
+    if (url === '/bridge/zotero' && req.method === 'GET') return send(200, await searchZotero({ query: u.searchParams.get('q') || '', limit: Number(u.searchParams.get('limit')) || 25 }));
     return undefined;
   }
 
-  return { tools, handle, settings: view, _internal: { verifyOne, guessTitle, refYear, parseId, get } };
+  return { tools, handle, settings: view, library, _internal: { verifyOne, guessTitle, refYear, parseId, get } };
 }
 
 // Texto de bibliografía: cursivas en markdown, sin HTML ni numeración ("1." o "[1]").

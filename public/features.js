@@ -64,7 +64,8 @@
 
   function enabledSkills() { return cache.skills.filter((s) => s.enabled); }
 
-  function defs() {
+  // opts.noMemory: chat confidencial (privacy.js), sin la herramienta ni la nota de memoria.
+  function defs(opts = {}) {
     const out = [];
     const skills = enabledSkills();
     if (skills.length) {
@@ -72,7 +73,7 @@
         id: { type: 'string', enum: skills.map((s) => s.id), description: t('arg.use_skill.id') },
       }, ['id']));
     }
-    if (cache.memory.enabled) {
+    if (cache.memory.enabled && !opts.noMemory) {
       out.push(fn('memory', t('tool.memory'), {
         action: { type: 'string', enum: ['view', 'add', 'remove'], description: t('arg.memory.action') },
         content: { type: 'string', description: t('arg.memory.content') },
@@ -134,8 +135,8 @@
   }
 
   // El estilo va al final para que tenga más peso.
-  function systemNote() {
-    return [skillsNote(), memoryNote(), codeNote(), styleNote()].filter(Boolean).join('\n\n');
+  function systemNote(opts = {}) {
+    return [skillsNote(), opts.noMemory ? '' : memoryNote(), codeNote(), styleNote()].filter(Boolean).join('\n\n');
   }
 
   // ---------- run_javascript ----------

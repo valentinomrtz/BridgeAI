@@ -1,1 +1,12 @@
-{"name":"bridgeai","private":true,"type":"module","dependencies":{"pdfjs-dist":"^4.10.38"}}
+{
+  "name": "bridgeai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:ui": "node test/ui.playwright.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^4.10.38"
+  }
+}

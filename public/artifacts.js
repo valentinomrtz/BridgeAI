@@ -75,8 +75,9 @@
         `table{border-collapse:collapse}th,td{border:1px solid ${cssVar('--border')};padding:6px 12px}th{background:${cssVar('--bg-elev')}}hr{border:0;border-top:1px solid ${cssVar('--border')}}`;
       return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + window.renderMarkdown(src) + '</body></html>';
     }
-    if (/<html[\s>]|<!doctype/i.test(src)) return src;
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body>' + src + '</body></html>';
+    if (/<html[\s>]|<!doctype/i.test(src)) return window.BridgeDeliver?.injectCharts?.(src) || src;
+    const wrapped = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body>' + src + '</body></html>';
+    return window.BridgeDeliver?.injectCharts?.(wrapped) || wrapped;
   }
 
   // ---------- Panel ----------
@@ -92,7 +93,7 @@
       '<div class="ap-actions"><button type="button" class="ap-btn" data-act="copy" data-i18n="common.copy"></button>' +
       '<button type="button" class="ap-btn" data-act="download">' + ICON_DOWN + '<span data-i18n="art.download"></span></button>' +
       '<button type="button" class="ap-icon" data-act="close" data-i18n-title="common.close" data-i18n-aria-label="common.close">' + ICON_CLOSE + '</button></div></div>' +
-      '<div class="ap-body"><iframe class="ap-frame" sandbox="allow-scripts" data-i18n-title="art.frameTitle"></iframe><pre class="ap-code hidden"><code></code></pre></div>';
+      '<div class="ap-body"><iframe class="ap-frame" sandbox="allow-scripts" data-i18n-title="art.frameTitle"></iframe><pre class="ap-code hidden"><code></code></pre><iframe class="ap-doc hidden" data-i18n-title="art.frameTitle"></iframe></div>';
     root.dataset.i18nAriaLabel = 'art.label';
     BridgeI18n.apply(root);
     $('app').appendChild(root);
@@ -110,7 +111,11 @@
       if (!b) return;
       if (b.dataset.act === 'close') closePanel();
       else if (b.dataset.act === 'copy') copy(panel.src);
-      else if (b.dataset.act === 'download') {
+      else if (b.dataset.act === 'download' && panel.doc) {
+        const a = document.createElement('a');
+        a.href = panel.doc.url; a.download = panel.doc.name;
+        document.body.appendChild(a); a.click(); a.remove();
+      } else if (b.dataset.act === 'download') {
         const ty = TYPES[panel.type];
         download(slug(root.querySelector('.ap-title').textContent) + '.' + ty.ext, panel.src, ty.mime);
       }
@@ -162,8 +167,42 @@
     if (now) paint(); else panel.timer = setTimeout(paint, 450);
   }
 
+  // Documento propio (documents.js): el PDF original en el visor del navegador,
+  // en un iframe aparte (los PDF no se ven en iframes con sandbox).
+  function leaveDoc() {
+    if (!panel.doc) return;
+    panel.doc = null;
+    panel.root.classList.remove('ap-docmode');
+    const f = panel.root.querySelector('.ap-doc');
+    f.classList.add('hidden');
+    f.removeAttribute('src');
+  }
+
+  function openDoc(key, { title, typeLabel, url, name }) {
+    if (!panel.root) buildPanel();
+    clearTimeout(panel.timer);
+    const r = panel.root;
+    if (!panel.doc) { r.querySelector('.ap-frame').srcdoc = ''; panel.lastDoc = ''; }
+    panel.key = key; panel.type = null; panel.src = '';
+    panel.doc = { url, name };
+    r.classList.add('ap-docmode');
+    r.querySelector('.ap-title').textContent = title;
+    r.querySelector('.ap-type').textContent = typeLabel || '';
+    r.querySelector('.ap-frame').classList.add('hidden');
+    r.querySelector('.ap-code').classList.add('hidden');
+    const f = r.querySelector('.ap-doc');
+    f.classList.remove('hidden');
+    // Recargar para que el visor salte a #page=N aunque solo cambie el fragmento.
+    f.src = 'about:blank';
+    setTimeout(() => { if (panel.doc?.url === url) f.src = url; }, 30);
+    r.classList.remove('hidden');
+    $('app').classList.add('artifact-open');
+    markActive();
+  }
+
   function openPanel(key, type, src) {
     if (!panel.root) buildPanel();
+    if (panel.doc) { leaveDoc(); panel.key = null; }
     const changed = panel.key !== key;
     panel.key = key; panel.type = type; panel.src = src;
     if (changed) { panel.lastDoc = ''; setTab('preview'); }
@@ -176,6 +215,7 @@
   function closePanel() {
     if (!panel.root) return;
     panel.root.classList.add('hidden');
+    leaveDoc();
     panel.root.querySelector('.ap-frame').srcdoc = '';
     panel.lastDoc = ''; panel.key = null;
     $('app').classList.remove('artifact-open');
@@ -276,6 +316,8 @@
       if (imgs) out.push(imgs, '');
       if (text) out.push(text, '');
     }
+    const extra = window.BridgeProvenance?.exportAppendix?.(state.messages);
+    if (extra) out.push(extra);
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
   }
 
@@ -314,5 +356,5 @@
   });
 
   buildExport();
-  window.BridgeArtifacts = { enhance, userActions, openPanel, closePanel, toMarkdown, _classify: classify };
+  window.BridgeArtifacts = { enhance, userActions, openPanel, openDoc, closePanel, toMarkdown, _classify: classify };
 })();

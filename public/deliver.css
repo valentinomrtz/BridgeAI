@@ -1,0 +1,21 @@
+/* Entregables: revisión de estilo (LanguageTool) y ajustes */
+.dlv-check { display: none !important; }
+.dlv-lt-on .dlv-check { display: grid !important; }
+.deliver-settings .dlv-lt-note { font-size: 12.5px; }
+.dlv-modal { z-index: 60; }
+.dlv-card { width: min(720px, 100%); }
+.dlv-view { white-space: pre-wrap; line-height: 1.8; font-size: 15px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); max-height: 50vh; overflow-y: auto; user-select: text; }
+.dlv-status { margin: 0; }
+.dlv-status.dlv-err { color: var(--danger); }
+.dlv-issue { background: transparent; color: inherit; cursor: pointer; text-decoration: underline wavy; text-underline-offset: 4px; text-decoration-thickness: 1.5px; border-radius: 3px; }
+.dlv-issue.dlv-gram { text-decoration-color: var(--warn); }
+.dlv-issue.dlv-spell { text-decoration-color: var(--danger); }
+.dlv-issue:hover, .dlv-issue:focus-visible { background: var(--accent-soft); outline: none; }
+.dlv-pop { position: fixed; z-index: 80; width: min(320px, calc(100vw - 16px)); background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px var(--shadow); font-size: 13.5px; color: var(--text); }
+.dlv-pop-msg { line-height: 1.45; }
+.dlv-pop-cat { margin-top: 4px; font-size: 11.5px; color: var(--text-faint); }
+.dlv-pop-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dlv-sug, .dlv-ign { border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px 10px; font-size: 13px; color: var(--text); background: var(--bg-hover); cursor: pointer; }
+.dlv-sug { border-color: var(--accent); color: var(--accent-strong); }
+.dlv-sug:hover, .dlv-ign:hover { background: var(--accent-soft); }
+.dlv-ign { color: var(--text-dim); }

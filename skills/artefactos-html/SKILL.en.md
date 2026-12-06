@@ -23,7 +23,7 @@ Use these guidelines when the user asks for something visual or interactive: a p
 - Polished look: generous margins, good typography, enough contrast, rounded corners, `:hover` and `:focus-visible` states. Respect `prefers-color-scheme` if it is easy.
 - Accessible: labels on forms, `button` for actions, alternative text.
 - Modern, robust JavaScript: no console errors, validate inputs, handle empty cases.
-- For data charts, draw with SVG or `<canvas>` by hand (axes, labels, legend), no libraries.
+- For statistical charts (bars, lines, scatter, histograms, boxes with error bars) use **Chart.js**, which the preview already provides as the global `Chart`: do not add a `<script src>` or a CDN. Create `new Chart(canvas, {type, data, options})` with data computed beforehand with `run_javascript`. For other drawings, use SVG or `<canvas>` by hand.
 
 ## 3. SVG
 
