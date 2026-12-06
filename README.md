@@ -174,7 +174,8 @@ Adjunta **PDF, DOCX, TXT, MD o CSV** y pregunta sobre ellos. Las respuestas llev
 ### 🧮 Fórmulas, LaTeX y estilo
 
 - **Fórmulas** con KaTeX y **mhchem** (`\ce{2H2 + O2 -> 2H2O}`), sin conexión.
-- **Compilar LaTeX** y ver el PDF dentro de la app, con Tectonic, que se descarga solo cuando lo pides.
+- **Documentos LaTeX → PDF**, como en Claude: un bloque ```latex en la respuesta aparece como tarjeta «Documento LaTeX»; **Ver PDF** lo compila y lo abre en el panel lateral (pestañas *Vista previa / Código*, descarga de PDF y `.tex`). Si hay errores, los lista por línea y ofrece pedir al modelo que los corrija. La exportación del chat a LaTeX también se puede **compilar a PDF** con bibliografía.
+  Usa [Tectonic](https://tectonic-typesetting.github.io/), que no viene incluido: se descarga solo tras confirmarlo (~20 MB, versión oficial con SHA-256 verificado) y compila en modo restringido. La primera vez que se usa cada paquete LaTeX hace falta internet; después queda en caché.
 - **Revisión de estilo** con LanguageTool (opcional: viaja texto a su servicio solo si lo activas).
 
 ### 🛠️ Y además

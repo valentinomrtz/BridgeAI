@@ -502,6 +502,7 @@
     }
     if (body.innerHTML) el.appendChild(body);
     window.BridgeArtifacts?.enhance(el, m, index);
+    window.BridgeLatex?.enhance(el, m, index);
     window.BridgeAcademic?.decorate(el, m);
     window.BridgeDocs?.decorate(el, m);
     window.BridgeResearch?.decorate(el, m);
@@ -850,7 +851,7 @@
     // Chat confidencial (privacy.js): sin internet ni memoria.
     const priv = !!window.BridgePrivacy?.isConfidential();
     const web = state.webEnabled && !priv;
-    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, web), BridgeFeatures.systemNote({ noMemory: priv }), window.BridgeAcademic?.systemNote(web)].filter(Boolean).join('\n\n');
+    const system = [state.systemPrompt.trim(), BridgeTools.systemNote(state.folders, web), BridgeFeatures.systemNote({ noMemory: priv }), window.BridgeAcademic?.systemNote(web), window.BridgeLatex?.systemNote()].filter(Boolean).join('\n\n');
     const convo = [
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),

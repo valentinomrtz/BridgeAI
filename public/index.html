@@ -16,9 +16,11 @@
 <link rel="stylesheet" href="provenance.css">
 <link rel="stylesheet" href="research.css">
 <link rel="stylesheet" href="deliver.css">
+<link rel="stylesheet" href="latex.css">
 <link rel="stylesheet" href="themes.css">
 <script src="i18n.js"></script>
 <script src="themes.js"></script>
+<script src="icon.js"></script>
 </head>
 <body>
 
@@ -133,6 +135,12 @@
     </label>
     <p class="muted" data-i18n="settings.themeHint">Elige un tema de color. Se aplica al instante; Cancelar lo deshace.</p>
     <div id="theme-list" class="theme-list" role="radiogroup" data-i18n-aria-label="settings.themeLabel" aria-label="Tema de color"></div>
+    <label class="switch-row">
+      <input id="desktop-icon" type="checkbox" checked>
+      <span class="switch"></span>
+      <span data-i18n="settings.desktopIcon">Usar el color del tema en el icono del escritorio</span>
+    </label>
+    <p class="muted" data-i18n="settings.desktopIconHint">Windows puede tardar un momento en actualizar el icono.</p>
 
     <h2 class="sec" data-i18n="settings.instructions">Instrucciones fijas</h2>
     <p class="muted" data-i18n="settings.instructionsHint">Se envían al modelo al principio de todos los chats: personalidad, idioma, reglas…</p>
@@ -156,6 +164,7 @@
     <div id="features-settings" class="features-settings"></div>
     <div id="academic-settings" class="academic-settings"></div>
     <div id="privacy-settings" class="privacy-settings"></div>
+    <div id="latex-settings" class="latex-settings"></div>
     <div id="update-settings" class="update-settings"></div>
     <div id="report-settings"></div>
     <div id="settings-error" class="error-text"></div>
@@ -183,6 +192,7 @@
 <script src="provenance.js"></script>
 <script src="research.js"></script>
 <script src="deliver.js"></script>
+<script src="latex.js"></script>
 <script src="update.js"></script>
 <script src="report.js"></script>
 <script src="titles.js"></script>
