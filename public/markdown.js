@@ -29,8 +29,8 @@
     s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => keep(m, true));
     s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => keep(m, true));
     s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => keep(m, false));
-    s = s.replace(/\\ce\{(?:[^{}]|\{[^{}]*\})*\}/g, (m) => keep(m, false));
     s = s.replace(/(^|[^\\$\w])\$(?![\s$])((?:\\.|[^$\n\\])+?)(?<![\s\\])\$(?!\d)/g, (_, pre, m) => pre + keep(m, false));
+    s = s.replace(/\\ce\{(?:[^{}]|\{[^{}]*\})*\}/g, (m) => keep(m, false));
     return s;
   }
 

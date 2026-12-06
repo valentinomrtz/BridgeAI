@@ -24,7 +24,7 @@ function Step([string]$Text) { Write-Host ''; Write-Host "==> $Text" -Foreground
 function Info([string]$Text) { Write-Host "    $Text" }
 function Ok([string]$Text)   { Write-Host "    $Text" -ForegroundColor Green }
 function Fail([string]$Text) { throw $Text }
-function Pause-End { if ($Host.Name -eq 'ConsoleHost') { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null } }
+function Pause-End { if ($Host.Name -eq 'ConsoleHost' -and $env:BRIDGEAI_CI -ne '1') { Write-Host ''; Read-Host 'Pulsa Enter para cerrar' | Out-Null } }
 
 function Download([string]$Url, [string]$Dest) {
     for ($i = 1; $i -le 3; $i++) {
@@ -246,7 +246,7 @@ try {
         "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($chrome) { Start-Process -FilePath $chrome -ArgumentList 'http://localhost:3001' } else { Start-Process 'http://localhost:3001' }
+    if ($env:BRIDGEAI_CI -eq '1') { $chrome = $null } elseif ($chrome) { Start-Process -FilePath $chrome -ArgumentList 'http://localhost:3001' } else { Start-Process 'http://localhost:3001' }
 
     Write-Host ''
     Write-Host '  BridgeAI está instalado.' -ForegroundColor Green
