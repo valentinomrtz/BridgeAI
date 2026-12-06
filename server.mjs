@@ -216,7 +216,7 @@ async function bridgeInner(req, res) {
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/bridge/')) return bridge(req, res);
   if (req.url.startsWith('/api/') || req.url.startsWith('/v1/')) return proxy(req, res);
-  if (req.url === '/freechat-health') { res.writeHead(200).end('ok'); return; }
+  if (req.url === '/freechat-health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('ok'); return; }
   serveStatic(req, res);
 });
 

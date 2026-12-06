@@ -52,12 +52,13 @@ jobs:
             }
             throw "No responde: $Url"
           }
+          function Text($r) { if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content } }
           $chat = Wait-Ok 'http://127.0.0.1:3010/freechat-health' 90
-          if ($chat.Content.Trim() -ne 'ok') { throw "freechat-health devolvio: $($chat.Content)" }
+          if ((Text $chat).Trim() -ne 'ok') { throw "freechat-health devolvio: $($chat.Content)" }
           $page = Wait-Ok 'http://127.0.0.1:3010/' 30
-          if ($page.Content -notmatch 'app\.js') { throw 'index.html no parece el de BridgeAI' }
+          if ((Text $page) -notmatch 'app\.js') { throw 'index.html no parece el de BridgeAI' }
           $api = Wait-Ok 'http://127.0.0.1:3001/api/auth/status' 90
-          Write-Host "FreeLLMAPI: $($api.StatusCode) $($api.Content)"
+          Write-Host "FreeLLMAPI: $($api.StatusCode) $(Text $api)"
           # Sin sesion, /bridge/* debe rechazar.
           try { Invoke-WebRequest 'http://127.0.0.1:3010/bridge/folders' -UseBasicParsing | Out-Null; throw 'bridge sin token deberia dar 403' }
           catch { if ($_.Exception.Response.StatusCode.value__ -ne 403) { throw } }
