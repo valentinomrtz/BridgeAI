@@ -923,6 +923,16 @@
       await persist();
       // Comprobación automática de las referencias de la respuesta (no bloquea).
       window.BridgeAcademic?.afterReply(reply, { index, convId: state.activeId, webEnabled: web });
+      // Título que sintetiza la conversación (solo tras la primera respuesta; no bloquea).
+      window.BridgeTitles?.afterReply({
+        state, api, autoTitle, stored,
+        onTitle: (title) => {
+          state.title = title;
+          $('chat-title').textContent = title;
+          const c = state.convs.find((x) => x.id === state.activeId);
+          if (c) { c.title = title; renderConvs(); } else refreshConvs();
+        },
+      }, reply);
       if (usageReady) BridgeUsage.refresh(true);
     }
   }
