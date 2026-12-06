@@ -33,7 +33,13 @@ jobs:
       - name: Run install.ps1
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 2>&1 | Tee-Object -FilePath install.log
+          # Los servidores que arranca el instalador heredan la salida: con una tubería el paso
+          # no terminaría nunca. Se espera solo al proceso del instalador y se lee el log después.
+          $p = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'install.ps1' `
+            -RedirectStandardOutput install.log -RedirectStandardError install.err.log -NoNewWindow -PassThru
+          $null = $p.Handle
+          $p.WaitForExit()
+          Get-Content install.log, install.err.log -ErrorAction SilentlyContinue
           if (Select-String -Path install.log -Pattern '^ERROR:' -Quiet) { throw 'install.ps1 reported an error' }
 
       - name: Check BridgeAI (3010) and FreeLLMAPI (3001)
