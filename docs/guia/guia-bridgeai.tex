@@ -646,6 +646,33 @@ Cada respuesta guarda qué modelo respondió, cuándo y qué fuentes se consulta
 \end{itemize}
 Las fórmulas matemáticas y químicas (\verb|$...$|, \verb|$$...$$|, \verb|\ce{...}|) se ven correctamente, incluso sin conexión.
 
+\subsection{Tus documentos}
+Con el clip, o arrastrándolos al chat, puedes adjuntar \textbf{PDF, Word (.docx), TXT, Markdown y CSV} (hasta 25~MB). Los cortos se envían enteros al modelo; los largos los lee por páginas con la herramienta \texttt{read\_document}. Cuando la respuesta cita «p.~N», al pulsarla se abre el PDF en esa página, en el panel lateral. Antes de enviar, BridgeAI también revisa el texto de los adjuntos en busca de datos personales o de un manuscrito en revisión.
+
+\subsection{Biblioteca de referencias y Zotero}
+\begin{itemize}
+  \item Cada artículo encontrado o verificado tiene el botón \ui{Guardar en biblioteca}.
+  \item \ui{Biblioteca} (barra lateral) permite buscar, etiquetar por proyecto, añadir notas, copiar la cita en tu estilo y exportar a BibTeX o RIS.
+  \item El modelo consulta primero tu biblioteca y puede explorar \textbf{quién cita a un artículo} y \textbf{qué referencias usa}.
+  \item \textbf{Zotero} (solo lectura): en Zotero~7 activa \ui{Ajustes} \textrightarrow{} \ui{Avanzado} \textrightarrow{} \ui{Permitir que otras aplicaciones se comuniquen con Zotero}. Después puedes buscar e importar desde la Biblioteca.
+\end{itemize}
+
+\subsection{Modo Investigación}
+Activa el botón \ui{Investigación} junto al cuadro de texto y escribe tu pregunta. BridgeAI:
+\begin{enumerate}[label=\arabic*.]
+  \item propone un \textbf{plan de búsqueda} (consultas, años, tipos de estudio) que puedes editar;
+  \item busca en varias consultas, elimina duplicados y retractados, y \textbf{criba} por título y resumen anotando el motivo de cada exclusión;
+  \item construye una \textbf{tabla de evidencias} (diseño, muestra, resultado, limitaciones) solo con lo que dicen los resúmenes: lo que no consta se marca así;
+  \item redacta un informe que cita solo los estudios incluidos, con las referencias verificadas, el \textbf{diagrama PRISMA 2020} y la tabla en CSV.
+\end{enumerate}
+En \ui{Ajustes} puedes activar una \textbf{verificación cruzada}: otro modelo revisa el informe y señala posibles discrepancias. Es una ayuda para empezar una revisión, no la sustituye: lee los artículos incluidos.
+
+\subsection{Entregables}
+Desde el botón de descarga puedes exportar el chat (o una respuesta, con su botón) a \textbf{Word} y a \textbf{LaTeX} (\fichero{main.tex} + \fichero{refs.bib} con biblatex), con la bibliografía en tu estilo. En \ui{Ajustes} puedes activar la \textbf{revisión de estilo y gramática} con LanguageTool; viene apagada porque envía el texto a su servicio. Los artefactos HTML pueden dibujar gráficos estadísticos con Chart.js.
+
+\subsection{Avisar de un fallo}
+En \ui{Ajustes} \textrightarrow{} \ui{Actualizaciones}, el botón \ui{Avisar de un fallo} abre un aviso en GitHub ya rellenado con la versión, el sistema y las últimas líneas del registro (sin claves ni el contenido de tus chats). Revísalo antes de enviarlo.
+
 \subsection{Buenas prácticas académicas}
 \begin{enumerate}[label=\textbf{\arabic*.}]
   \item \textbf{Verifica siempre las referencias.} Nunca cites un artículo que no hayas localizado por su DOI o en una base de datos. Una referencia «verificada» confirma que existe, no que diga lo que el modelo afirma: lee la fuente.
