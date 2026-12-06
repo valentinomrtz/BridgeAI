@@ -153,6 +153,31 @@ async function logTail(max = 40) {
   return out.slice(-max - 2);
 }
 
+// Revisión de estilo y gramática: único destino externo permitido, LanguageTool (API pública).
+// Solo se usa si el usuario la activa en Ajustes; el navegador no contacta con el servicio directamente.
+const LANGTOOL_URL = 'https://api.languagetool.org/v2/check';
+async function langTool(body) {
+  const text = String(body?.text ?? '').slice(0, 20000);
+  if (!text.trim()) return { matches: [] };
+  const form = new URLSearchParams({ text, language: 'auto', preferredVariants: body?.lang === 'en' ? 'en-US,es-ES' : 'es-ES,en-US' });
+  const r = await fetch(LANGTOOL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: form,
+    signal: AbortSignal.timeout(20000),
+  }).catch((e) => { throw new ToolError(L('No se pudo contactar con LanguageTool: ', 'Could not reach LanguageTool: ') + (e.cause?.code || e.message)); });
+  if (!r.ok) throw new ToolError(L('LanguageTool respondió ', 'LanguageTool replied ') + r.status);
+  const data = await r.json().catch(() => ({}));
+  return {
+    language: { name: data.language?.name, detectedLanguage: { name: data.language?.detectedLanguage?.name } },
+    matches: (data.matches || []).slice(0, 300).map((m) => ({
+      message: m.message, shortMessage: m.shortMessage, offset: m.offset, length: m.length,
+      replacements: (m.replacements || []).slice(0, 5).map((x) => ({ value: x.value })),
+      rule: { id: m.rule?.id, category: { id: m.rule?.category?.id, name: m.rule?.category?.name } },
+    })),
+  };
+}
+
 function bridge(req, res) {
   return withLang(req.headers['x-bridgeai-lang'], () => bridgeInner(req, res));
 }
@@ -172,6 +197,7 @@ async function bridgeInner(req, res) {
       const result = await runTool(store, name, args, mode === 'preview' ? 'preview' : 'run');
       return sendJson(res, 200, { result });
     }
+    if (req.url === '/bridge/langtool' && req.method === 'POST') return sendJson(res, 200, await langTool(await readBody(req, 128 * 1024)));
     if (req.url === '/bridge/logtail' && req.method === 'GET') return sendJson(res, 200, { lines: await logTail() });
     if (await updater.handle(req, (status, body) => (sendJson(res, status, body), true), server)) return;
     if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;

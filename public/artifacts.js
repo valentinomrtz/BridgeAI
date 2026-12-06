@@ -75,8 +75,9 @@
         `table{border-collapse:collapse}th,td{border:1px solid ${cssVar('--border')};padding:6px 12px}th{background:${cssVar('--bg-elev')}}hr{border:0;border-top:1px solid ${cssVar('--border')}}`;
       return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + window.renderMarkdown(src) + '</body></html>';
     }
-    if (/<html[\s>]|<!doctype/i.test(src)) return src;
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body>' + src + '</body></html>';
+    if (/<html[\s>]|<!doctype/i.test(src)) return window.BridgeDeliver?.injectCharts?.(src) || src;
+    const wrapped = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body>' + src + '</body></html>';
+    return window.BridgeDeliver?.injectCharts?.(wrapped) || wrapped;
   }
 
   // ---------- Panel ----------

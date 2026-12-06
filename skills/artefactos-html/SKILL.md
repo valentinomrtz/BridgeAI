@@ -19,13 +19,13 @@ Usa estas pautas cuando el usuario pida algo visual o interactivo: una página, 
 
 - Documento completo: `<!DOCTYPE html>`, `<html lang="es">`, `<head>` con `<meta charset="utf-8">` y `<meta name="viewport" content="width=device-width, initial-scale=1">`, y `<body>`.
 - Todo el CSS en un `<style>` y todo el JavaScript en un `<script>` dentro del mismo archivo.
-- **Sin recursos externos**: nada de CDN, fuentes web, imágenes por URL ni peticiones de red (la vista previa no tiene internet). Usa fuentes del sistema (`system-ui, sans-serif`), SVG en línea, emojis o formas CSS para los gráficos.
+- **Sin recursos externos**: nada de CDN (salvo `Chart`, ya incluido), fuentes web, imágenes por URL ni peticiones de red (la vista previa no tiene internet). Usa fuentes del sistema (`system-ui, sans-serif`), SVG en línea, emojis o formas CSS para los gráficos.
 - Sin `localStorage`, `alert`, `prompt` ni ventanas emergentes: usa estado en memoria y mensajes dentro de la página.
 - Diseño adaptable (flexbox/grid, unidades relativas) que funcione en un panel estrecho (~400 px) y en uno ancho.
 - Aspecto cuidado: márgenes generosos, buena tipografía, contraste suficiente, esquinas redondeadas, estados `:hover` y `:focus-visible`. Respeta `prefers-color-scheme` si es sencillo.
 - Accesible: etiquetas en los formularios, `button` para acciones, textos alternativos.
 - JavaScript moderno y robusto: sin errores en consola, valida las entradas, maneja los casos vacíos.
-- Para gráficos de datos, dibuja con SVG o `<canvas>` a mano (ejes, etiquetas, leyenda), sin librerías.
+- Para gráficos estadísticos (barras, líneas, dispersión, histogramas, cajas con barras de error) usa **Chart.js**, que la vista previa ya incluye como variable global `Chart`: no añadas `<script src>` ni CDN. Crea `new Chart(canvas, {type, data, options})` con los datos calculados antes con `run_javascript`. Para otros dibujos, usa SVG o `<canvas>` a mano.
 
 ## 3. SVG
 

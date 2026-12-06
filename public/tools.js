@@ -95,6 +95,7 @@
 
   function systemNote(folders, webEnabled = true) {
     const parts = [t('note.now', { date: todayText() }), t('note.lang', { lang: t('lang.name') }), webNote(webEnabled)];
+    const dn = window.BridgeDeliver?.systemNote?.(); if (dn) parts.push(dn);
     if (!folders.length) {
       parts.push(t('note.noFiles'));
       return parts.join('\n\n');
