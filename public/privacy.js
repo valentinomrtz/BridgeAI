@@ -261,6 +261,8 @@
     'priv.pr.notManuscript': 'No es un manuscrito en revisión: enviar',
 
     'priv.pii.title': 'Datos personales en el mensaje',
+    'priv.doc.title': 'Datos personales en los documentos adjuntos',
+    'priv.doc.intro': 'Se han encontrado estos datos en {names}. El proveedor del modelo podrá leerlos si envías los documentos. Para seudonimizarlos, edita el archivo y vuelve a adjuntarlo.',
     'priv.pii.intro': 'Se han encontrado estos datos. El proveedor del modelo los recibirá si los envías tal cual.',
     'priv.pii.send': 'Enviar igualmente',
     'priv.pii.pseudo': 'Seudonimizar y enviar',
@@ -329,6 +331,8 @@
     'priv.pr.notManuscript': 'Not a manuscript under review: send',
 
     'priv.pii.title': 'Personal data in the message',
+    'priv.doc.title': 'Personal data in the attached documents',
+    'priv.doc.intro': 'This data was found in {names}. The model provider will be able to read it if you send the documents. To pseudonymize it, edit the file and attach it again.',
     'priv.pii.intro': 'This data was found. The model provider will receive it if you send it as is.',
     'priv.pii.send': 'Send anyway',
     'priv.pii.pseudo': 'Pseudonymize and send',
@@ -536,7 +540,10 @@
     }
 
     // 2. Revisión por pares.
-    const ms = text ? looksLikeManuscript(text) : { hit: false, signals: [] };
+    // Documentos adjuntos (documents.js): su texto extraído también se revisa.
+    const docs = window.BridgeDocs?.pendingList?.() || [];
+    const msText = [text, ...docs.map((d) => d.text)].filter(Boolean).join('\n\n');
+    const ms = msText ? looksLikeManuscript(msText) : { hit: false, signals: [] };
     const reviewing = cur().reviewing && !reviewAck.has(key);
     if (ms.hit || reviewing) {
       const body = [];
@@ -558,8 +565,9 @@
     }
 
     // 3. Archivos adjuntos en modo confidencial.
-    if (isConfidential() && attachments.length) {
-      const r = await dialog({ title: t('priv.dlg.filesTitle'), body: t('priv.dlg.files', { n: attachments.length, model }), tone: 'warn', buttons: [
+    const nFiles = attachments.length + (window.BridgeDocs?.count?.() || 0);
+    if (isConfidential() && nFiles) {
+      const r = await dialog({ title: t('priv.dlg.filesTitle'), body: t('priv.dlg.files', { n: nFiles, model }), tone: 'warn', buttons: [
         { id: 'cancel', label: t('priv.dlg.cancel'), kind: 'primary', focus: true },
         { id: 'ok', label: t('priv.dlg.sendFiles'), kind: 'ghost' },
       ] });
@@ -581,6 +589,17 @@
           pseudoMaps[key] = res.map;
           text = res.text;
         }
+      }
+    }
+    if (piiOn && docs.length) {
+      const hits = docs.map((d) => ({ name: d.name, found: scan(d.text) })).filter((d) => d.found.length);
+      if (hits.length) {
+        const names = hits.map((d) => '«' + d.name + '»').join(', ');
+        const r = await dialog({ title: t('priv.doc.title'), body: [t('priv.doc.intro', { names }), piiList(hits.flatMap((d) => d.found))], tone: 'warn', buttons: [
+          { id: 'send', label: t('priv.pii.send'), kind: 'ghost' },
+          { id: 'cancel', label: t('priv.dlg.cancel'), kind: 'primary', focus: true },
+        ] });
+        if (r !== 'send') return false;
       }
     }
     return { text };

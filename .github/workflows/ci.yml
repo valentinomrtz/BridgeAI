@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  windows-install:
+    # Ejecuta de verdad install.ps1 (Node portátil, FreeLLMAPI, accesos directos) y arranca la app.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      BRIDGEAI_CI: '1'   # install.ps1: sin pausa final ni navegador
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run install.ps1
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 2>&1 | Tee-Object -FilePath install.log
+          if (Select-String -Path install.log -Pattern '^ERROR:' -Quiet) { throw 'install.ps1 reported an error' }
+
+      - name: Check BridgeAI (3010) and FreeLLMAPI (3001)
+        shell: pwsh
+        run: |
+          function Wait-Ok([string]$Url, [int]$Seconds) {
+            $end = (Get-Date).AddSeconds($Seconds)
+            while ((Get-Date) -lt $end) {
+              try { $r = Invoke-WebRequest $Url -UseBasicParsing -TimeoutSec 5; return $r } catch { Start-Sleep -Seconds 2 }
+            }
+            throw "No responde: $Url"
+          }
+          $chat = Wait-Ok 'http://127.0.0.1:3010/freechat-health' 90
+          if ($chat.Content.Trim() -ne 'ok') { throw "freechat-health devolvio: $($chat.Content)" }
+          $page = Wait-Ok 'http://127.0.0.1:3010/' 30
+          if ($page.Content -notmatch 'app\.js') { throw 'index.html no parece el de BridgeAI' }
+          $api = Wait-Ok 'http://127.0.0.1:3001/api/auth/status' 90
+          Write-Host "FreeLLMAPI: $($api.StatusCode) $($api.Content)"
+          # Sin sesion, /bridge/* debe rechazar.
+          try { Invoke-WebRequest 'http://127.0.0.1:3010/bridge/folders' -UseBasicParsing | Out-Null; throw 'bridge sin token deberia dar 403' }
+          catch { if ($_.Exception.Response.StatusCode.value__ -ne 403) { throw } }
+
+      - name: Collect logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          Copy-Item install.log ci-logs -ErrorAction SilentlyContinue
+          Copy-Item logs\* ci-logs -ErrorAction SilentlyContinue
+          Copy-Item "$HOME\BridgeAI\logs\*" ci-logs -ErrorAction SilentlyContinue
+          Get-ChildItem "$HOME\freellmapi" -Filter '*.log' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 | Copy-Item -Destination ci-logs -ErrorAction SilentlyContinue
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-install-logs
+          path: ci-logs/
+          if-no-files-found: ignore

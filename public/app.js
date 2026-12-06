@@ -463,6 +463,7 @@
         b.textContent = m.content;
         el.appendChild(b);
       }
+      window.BridgeDocs?.renderChips(el, m);
       window.BridgeArtifacts?.userActions(el, m, index);
       return el;
     }
@@ -502,6 +503,7 @@
     if (body.innerHTML) el.appendChild(body);
     window.BridgeArtifacts?.enhance(el, m, index);
     window.BridgeAcademic?.decorate(el, m);
+    window.BridgeDocs?.decorate(el, m);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
@@ -557,9 +559,11 @@
 
   // ---------- Envío y streaming ----------
   function toContent(m) {
-    if (!m.images?.length) return m.content;
+    // Documentos adjuntos (documents.js): texto de los cortos y referencia a los largos.
+    const text = window.BridgeDocs ? window.BridgeDocs.withDocs(m) : m.content;
+    if (!m.images?.length) return text;
     return [
-      ...(m.content ? [{ type: 'text', text: m.content }] : []),
+      ...(text ? [{ type: 'text', text }] : []),
       ...m.images.map((url) => ({ type: 'image_url', image_url: { url } })),
     ];
   }
@@ -567,7 +571,8 @@
   async function send() {
     if (state.busy) return stop();
     let text = $('input').value.trim();
-    if (!text && !state.attachments.length) return;
+    if (!text && !state.attachments.length && !window.BridgeDocs?.count()) return;
+    if (window.BridgeDocs?.busy()) return toast(t('doc.wait'));
     // Privacidad (privacy.js): modelo de confianza, revisión por pares, adjuntos y datos personales.
     if (window.BridgePrivacy) {
       const ok = await window.BridgePrivacy.beforeSend({ text, attachments: state.attachments, model: state.model });
@@ -576,6 +581,7 @@
     }
     const userMsg = { role: 'user', content: text };
     if (state.attachments.length) userMsg.images = state.attachments.map((a) => a.url);
+    window.BridgeDocs?.attachTo(userMsg);
     state.messages.push(userMsg);
     $('input').value = '';
     autoGrow();
@@ -848,7 +854,7 @@
       { role: 'system', content: system },
       ...history.map((m) => ({ role: m.role, content: apiContent(m) })),
     ];
-    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web }), ...BridgeFeatures.defs({ noMemory: priv }), ...(window.BridgeAcademic?.defs(web) || [])];
+    const toolDefs = [...BridgeTools.defsFor({ files: state.folders.length > 0, web }), ...BridgeFeatures.defs({ noMemory: priv }), ...(window.BridgeAcademic?.defs(web) || []), ...(window.BridgeDocs?.defs(history) || [])];
 
     const controller = new AbortController();
     state.controller = controller;
@@ -926,7 +932,7 @@
     updateSendState();
   }
   function updateSendState() {
-    $('send').disabled = !state.busy && !input.value.trim() && !state.attachments.length;
+    $('send').disabled = !state.busy && !input.value.trim() && !state.attachments.length && !window.BridgeDocs?.count();
     $('send').title = t(state.busy ? 'composer.stop' : 'composer.send');
   }
   input.addEventListener('input', autoGrow);
@@ -963,6 +969,7 @@
 
   async function addFiles(files) {
     for (const f of files) {
+      if (window.BridgeDocs?.accepts(f)) { window.BridgeDocs.add(f); continue; }
       if (!f.type.startsWith('image/')) { toast(t('img.onlyImages')); continue; }
       try { state.attachments.push({ id: Math.random().toString(36).slice(2), url: await readImage(f) }); }
       catch (err) { toast(err.message); }

@@ -9,6 +9,7 @@ import { createFeatures, handleFeatures } from './features.mjs';
 import { L, withLang } from './lang.mjs';
 import { createUpdater } from './update.mjs';
 import { createAcademic } from './academic.mjs';
+import { createDocuments } from './documents.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
@@ -86,6 +87,9 @@ Object.assign(TOOLS, features.tools);
 // Fuentes académicas: herramientas search_papers, get_paper, verify_references… y /bridge/academic.
 const academic = createAcademic({ dataDir: join(ROOT_DIR, 'data') });
 Object.assign(TOOLS, academic.tools);
+// Documentos adjuntos (PDF, DOCX, TXT, MD, CSV): /bridge/doc y herramienta read_document.
+const documents = createDocuments({ dataDir: join(ROOT_DIR, 'data') });
+Object.assign(TOOLS, documents.tools);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
 
@@ -127,6 +131,28 @@ async function readBody(req, limit = 4 * 1024 * 1024) {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
 }
 
+// Últimas líneas de los registros del servidor, sin claves, tokens ni emails (para «Avisar de un fallo»).
+function redactLog(line) {
+  return line
+    .replace(/Bearer\s+[\w.~+\/=-]+/gi, 'Bearer [oculto]')
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]')
+    .replace(/\b(?:sk|gsk|pk|ghp|gho|github_pat|xox[bp]|AIza)[\w-]{8,}/g, '[clave]')
+    .replace(/\b[A-Fa-f0-9]{32,}\b|\b[\w-]{40,}\b/g, '[oculto]')
+    .replace(/((?:api[_-]?key|token|secret|password|authorization)["']?\s*[:=]\s*)\S+/gi, '$1[oculto]')
+    .slice(0, 300);
+}
+async function logTail(max = 40) {
+  const out = [];
+  for (const name of ['freechat.err.log', 'freechat.log']) {
+    try {
+      const text = await readFile(join(ROOT_DIR, 'logs', name), 'utf8');
+      const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(-Math.ceil(max / 2));
+      if (lines.length) out.push('[' + name + ']', ...lines.map(redactLog));
+    } catch { /* sin registro */ }
+  }
+  return out.slice(-max - 2);
+}
+
 function bridge(req, res) {
   return withLang(req.headers['x-bridgeai-lang'], () => bridgeInner(req, res));
 }
@@ -135,6 +161,7 @@ async function bridgeInner(req, res) {
   const denied = await authorize(req);
   if (denied) return sendJson(res, 403, { error: denied });
   try {
+    if (req.url.startsWith('/bridge/doc') && await documents.handle(req, res, sendJson)) return;
     if (req.url === '/bridge/folders' && req.method === 'GET') return sendJson(res, 200, { folders: store.folders });
     if (req.url === '/bridge/folders' && req.method === 'PUT') {
       const body = await readBody(req);
@@ -145,6 +172,7 @@ async function bridgeInner(req, res) {
       const result = await runTool(store, name, args, mode === 'preview' ? 'preview' : 'run');
       return sendJson(res, 200, { result });
     }
+    if (req.url === '/bridge/logtail' && req.method === 'GET') return sendJson(res, 200, { lines: await logTail() });
     if (await updater.handle(req, (status, body) => (sendJson(res, status, body), true), server)) return;
     if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     if (await academic.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
