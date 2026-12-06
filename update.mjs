@@ -74,11 +74,17 @@ export function createUpdater({ root, dataDir, logDir }) {
     const ahead = Number(await git('rev-list', '--count', 'FETCH_HEAD..HEAD'));
     const log = behind ? await git('log', '--format=%h%x09%cI%x09%s', '-n', '30', 'HEAD..FETCH_HEAD') : '';
     const changes = log ? log.split('\n').map((l) => { const [sha, date, ...m] = l.split('\t'); return { sha, date, message: m.join('\t') }; }) : [];
-    const dirty = (await git('status', '--porcelain', '--untracked-files=no')).split('\n').filter(Boolean).map((l) => l.slice(3));
+    // Archivos que cambian solos (npm reescribe package-lock.json; en Windows, los saltos de línea)
+    // no cuentan como cambios del usuario: se restauran antes de actualizar.
+    const dirty = await userChanges(git);
     let blocked = null;
+    let canForce = false;
     if (behind && ahead) blocked = L('Tienes commits locales que no están en GitHub; actualiza a mano con git.', 'You have local commits that are not on GitHub; update manually with git.');
-    else if (behind && dirty.length) blocked = L('Hay archivos del programa modificados a mano: ', 'Some program files were edited by hand: ') + dirty.slice(0, 5).join(', ');
-    return { mode: 'git', branch, current: { sha: local, date: localDate }, latest: { sha: remote }, available: behind > 0, behind, changes, blocked };
+    else if (behind && dirty.length) {
+      blocked = L('Hay archivos del programa modificados a mano: ', 'Some program files were edited by hand: ') + dirty.slice(0, 5).join(', ') + (dirty.length > 5 ? '…' : '');
+      canForce = true;
+    }
+    return { mode: 'git', branch, current: { sha: local, date: localDate }, latest: { sha: remote }, available: behind > 0, behind, changes, blocked, canForce, dirty };
   }
 
   async function checkZip() {
@@ -164,7 +170,37 @@ export function createUpdater({ root, dataDir, logDir }) {
     await rm(work, { recursive: true, force: true });
   }
 
-  async function applyGit() {
+  const GENERATED = new Set(['package-lock.json']);
+  async function changedFiles(git) {
+    return (await git('-c', 'core.quotepath=false', 'diff', '--name-only', 'HEAD')).split('\n').map((l) => l.trim()).filter(Boolean);
+  }
+  // Cambios reales del usuario: ni archivos generados ni diferencias solo de saltos de línea o espacios.
+  async function userChanges(git) {
+    const out = [];
+    for (const f of await changedFiles(git)) {
+      if (GENERATED.has(f)) continue;
+      const diff = await git('diff', '--ignore-all-space', '--ignore-cr-at-eol', '--numstat', '--', f).catch(() => 'x');
+      if (diff.trim()) out.push(f);
+    }
+    return out;
+  }
+
+  async function applyGit(force) {
+    const git = (...a) => run('git', a, root);
+    try {
+      const all = await changedFiles(git);
+      const mine = await userChanges(git);
+      if (mine.length) {
+        if (!force) throw new UpdateError(L('Hay archivos del programa modificados a mano: ', 'Some program files were edited by hand: ') + mine.slice(0, 5).join(', '));
+        // Se guardan aparte (recuperables con «git stash pop»), nunca se borran.
+        await git('stash', 'push', '-m', 'BridgeAI: cambios guardados antes de actualizar ' + new Date().toISOString(), '--', ...mine);
+      }
+      const auto = all.filter((f) => !mine.includes(f));
+      if (auto.length) await git('checkout', '--', ...auto);
+    } catch (err) {
+      if (err instanceof UpdateError) throw err;
+      throw new UpdateError(L('git no pudo preparar la actualización: ', 'git could not prepare the update: ') + firstLine(err.stderr || err.message));
+    }
     try {
       await run('git', ['merge', '--ff-only', '--quiet', 'FETCH_HEAD'], root);
     } catch (err) {
@@ -181,15 +217,15 @@ export function createUpdater({ root, dataDir, logDir }) {
     }
   }
 
-  async function apply() {
+  async function apply(force = false) {
     if (busy) throw new UpdateError(L('Ya se está actualizando.', 'An update is already running.'));
     busy = true;
     try {
       const info = await check();
       if (!info.available) return { updated: false, info };
-      if (info.blocked) throw new UpdateError(info.blocked);
+      if (info.blocked && !(force && info.canForce)) throw new UpdateError(info.blocked);
       const before = await hashFile(join(root, 'package-lock.json')) + await hashFile(join(root, 'package.json'));
-      if (info.mode === 'git') await applyGit(); else await applyZip(info);
+      if (info.mode === 'git') await applyGit(force); else await applyZip(info);
       const after = await hashFile(join(root, 'package-lock.json')) + await hashFile(join(root, 'package.json'));
       if (before !== after) await npmInstall();
       return { updated: true, restarting: true, info };
@@ -219,7 +255,7 @@ export function createUpdater({ root, dataDir, logDir }) {
     try {
       if (req.method === 'GET') return send(200, await check());
       if (req.method === 'POST') {
-        const result = await apply();
+        const result = await apply(/[?&]force=1\b/.test(req.url));
         send(200, result);
         if (result.restarting) setTimeout(() => restart(server), 200);
         return true;

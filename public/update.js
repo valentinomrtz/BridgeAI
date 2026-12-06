@@ -22,6 +22,8 @@
     'upd.note': 'Se descarga de GitHub. Tus chats, memoria, habilidades y carpetas no se tocan.',
     'upd.modeGit': 'instalación con git, rama {b}',
     'upd.modeZip': 'descarga sin git, rama {b}',
+    'upd.force': 'Guardar mis cambios aparte y actualizar',
+    'upd.forceConfirm': 'Los archivos modificados se guardarán aparte con «git stash» (puedes recuperarlos con «git stash pop») y se instalará la versión nueva. ¿Continuar?',
   });
   Object.assign(BridgeI18n.DICT.en, {
     'upd.title': 'Updates',
@@ -42,6 +44,8 @@
     'upd.note': 'Downloaded from GitHub. Your chats, memory, skills and folders are not touched.',
     'upd.modeGit': 'git install, branch {b}',
     'upd.modeZip': 'download without git, branch {b}',
+    'upd.force': 'Set my changes aside and update',
+    'upd.forceConfirm': 'The modified files will be saved aside with "git stash" (recover them with "git stash pop") and the new version will be installed. Continue?',
   });
 
   const $ = (id) => document.getElementById(id);
@@ -53,8 +57,8 @@
   let error = '';
   let phase = 'idle'; // idle | checking | installing | restarting
 
-  async function call(method) {
-    const res = await fetch('/bridge/update', {
+  async function call(method, force) {
+    const res = await fetch('/bridge/update' + (force ? '?force=1' : ''), {
       method,
       headers: { Authorization: 'Bearer ' + ctx.token(), 'X-BridgeAI-Lang': BridgeI18n.lang },
     });
@@ -144,7 +148,15 @@
       go.className = 'btn primary';
       go.textContent = phase === 'installing' ? t('upd.installing') : phase === 'restarting' ? t('upd.restarting') : t('upd.install');
       go.disabled = phase !== 'idle';
-      go.addEventListener('click', install);
+      go.addEventListener('click', () => install(false));
+      row.appendChild(go);
+    } else if (info?.available && info.blocked && info.canForce) {
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'btn primary';
+      go.textContent = phase === 'installing' ? t('upd.installing') : phase === 'restarting' ? t('upd.restarting') : t('upd.force');
+      go.disabled = phase !== 'idle';
+      go.addEventListener('click', () => { if (confirm(t('upd.forceConfirm'))) install(true); });
       row.appendChild(go);
     }
     box.appendChild(row);
@@ -180,12 +192,12 @@
     return false;
   }
 
-  async function install() {
+  async function install(force) {
     phase = 'installing';
     error = '';
     render();
     try {
-      const res = await call('POST');
+      const res = await call('POST', force);
       if (!res.updated) { info = res.info; phase = 'idle'; setBadge(false); render(); return; }
       phase = 'restarting';
       render();
