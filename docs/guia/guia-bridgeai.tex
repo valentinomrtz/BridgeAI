@@ -668,7 +668,16 @@ Activa el botón \ui{Investigación} junto al cuadro de texto y escribe tu pregu
 En \ui{Ajustes} puedes activar una \textbf{verificación cruzada}: otro modelo revisa el informe y señala posibles discrepancias. Es una ayuda para empezar una revisión, no la sustituye: lee los artículos incluidos.
 
 \subsection{Entregables}
-Desde el botón de descarga puedes exportar el chat (o una respuesta, con su botón) a \textbf{Word} y a \textbf{LaTeX} (\fichero{main.tex} + \fichero{refs.bib} con biblatex), con la bibliografía en tu estilo. En \ui{Ajustes} puedes activar la \textbf{revisión de estilo y gramática} con LanguageTool; viene apagada porque envía el texto a su servicio. Los artefactos HTML pueden dibujar gráficos estadísticos con Chart.js.
+Desde el botón de descarga puedes exportar el chat (o una respuesta, con su botón) a \textbf{Word} y a \textbf{LaTeX} (\fichero{main.tex} + \fichero{refs.bib} con biblatex y BibTeX), con la bibliografía en tu estilo. En \ui{Ajustes} puedes activar la \textbf{revisión de estilo y gramática} con LanguageTool; viene apagada porque envía el texto a su servicio. Los artefactos HTML pueden dibujar gráficos estadísticos con Chart.js.
+
+\subsection{Documentos LaTeX y PDF}
+Cuando una respuesta contiene un bloque \texttt{latex} (o un documento completo con \texttt{\textbackslash documentclass}), aparece una tarjeta \ui{Documento LaTeX} con dos botones: \ui{Ver PDF} lo compila y lo abre en el panel lateral, con las pestañas \ui{Vista previa} y \ui{Código} y los botones \ui{Descargar PDF} y \ui{Descargar .tex}; \ui{Código} muestra la fuente. Los fragmentos sueltos se envuelven en un preámbulo mínimo (amsmath, mhchem, booktabs\ldots). El menú de descarga del chat ofrece además \ui{Compilar a PDF (LaTeX)}, con la bibliografía de los DOI citados (biblatex con BibTeX).
+\begin{itemize}
+  \item \textbf{Compilador.} BridgeAI usa \textbf{Tectonic}, un compilador de LaTeX libre. No viene instalado: la primera vez que pulses \ui{Ver PDF} (o desde \ui{Ajustes} \textrightarrow{} \ui{LaTeX}) un aviso explica la descarga (unos 20~MB desde la página oficial del proyecto en GitHub, con la integridad comprobada por SHA-256) y solo se instala si aceptas. Se guarda en \fichero{data\textbackslash tools\textbackslash tectonic}.
+  \item \textbf{Modo restringido.} Compila en una carpeta temporal, sin ejecutar programas externos ni leer archivos fuera del documento, con un límite de dos minutos.
+  \item \textbf{Internet la primera vez.} Tectonic descarga de su servidor de paquetes los paquetes LaTeX que cada documento necesita y los guarda; después funcionan sin conexión.
+  \item \textbf{Errores.} Si falla, el panel lista cada error con su línea y ofrece \ui{Pedir al modelo que lo corrija}, que deja los errores y el código en el cuadro de mensaje para que lo revises antes de enviarlo.
+\end{itemize}
 
 \subsection{Avisar de un fallo}
 En \ui{Ajustes} \textrightarrow{} \ui{Actualizaciones}, el botón \ui{Avisar de un fallo} abre un aviso en GitHub ya rellenado con la versión, el sistema y las últimas líneas del registro (sin claves ni el contenido de tus chats). Revísalo antes de enviarlo.
@@ -693,6 +702,7 @@ En \ui{Ajustes} \textrightarrow{} \ui{Actualizaciones}, el botón \ui{Avisar de 
   \item \textbf{Hacia buscadores y páginas web}: las consultas de búsqueda y las direcciones que se abran.
   \item \textbf{Hacia bases científicas abiertas}: las consultas de bibliografía y los DOI que se comprueben (sin tu correo, salvo que lo añadas en los ajustes).
   \item \textbf{Hacia GitHub}: la comprobación de actualizaciones, y la instalación inicial hacia GitHub y nodejs.org.
+  \item \textbf{Si usas LaTeX}: la descarga de Tectonic desde GitHub (solo si la aceptas) y la de los paquetes LaTeX que pidan tus documentos desde su servidor (\texttt{relay.fullyjustified.net}). El documento se compila en tu ordenador y no se envía.
   \item \textbf{Hacia freellmapi.co}: FreeLLMAPI sincroniza su catálogo de modelos; según su documentación, ese servidor no ve tus mensajes, completados ni claves.
 \end{itemize}
 

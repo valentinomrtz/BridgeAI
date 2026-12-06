@@ -482,7 +482,9 @@
       return out;
     }
 
-    const BIB = { apa: 'apa', vancouver: 'vancouver', ieee: 'ieee', chicago: 'chicago-authordate', iso690: 'iso-numeric' };
+    // backend=bibtex: Tectonic (el compilador integrado) trae BibTeX, no Biber. biblatex-apa exige
+    // Biber, así que APA usa el estilo autor-año estándar de biblatex; el resto, su estilo propio.
+    const BIB = { apa: 'authoryear', vancouver: 'vancouver', ieee: 'ieee', chicago: 'chicago-authordate', iso690: 'iso-numeric' };
     const bibStyle = BIB[o.style] || 'apa';
     const body = [];
     for (const it of o.items || []) {
@@ -490,14 +492,15 @@
       body.push(...blocks(parseBlocks(it.text), (it.label ? 1 : 0) + shiftDefault));
     }
     const pre = [
-      '% Generado por BridgeAI.' + (o.hasBib ? ' Compila con: pdflatex main && biber main && pdflatex main && pdflatex main' : ' Compila con: pdflatex main'),
+      '% Generado por BridgeAI.' + (o.hasBib ? ' Compila con: pdflatex main && bibtex main && pdflatex main && pdflatex main (o: tectonic main.tex)' : ' Compila con: pdflatex main'),
       '\\documentclass[11pt,a4paper]{article}',
-      '\\usepackage[T1]{fontenc}', '\\usepackage[utf8]{inputenc}', '\\usepackage{lmodern}',
+      // XeTeX (Tectonic) necesita fontspec: con T1 confunde ¿ con £; pdflatex sigue con T1 + utf8.
+      '\\usepackage{iftex}', '\\ifXeTeX\\usepackage{fontspec}\\else\\usepackage[T1]{fontenc}\\usepackage[utf8]{inputenc}\\usepackage{lmodern}\\fi',
       `\\usepackage[${es ? 'spanish' : 'english'}]{babel}`,
       '\\usepackage{amsmath,amssymb}', '\\usepackage[version=4]{mhchem}', '\\usepackage{booktabs,tabularx,array}', '\\usepackage[normalem]{ulem}',
       '\\usepackage[autostyle]{csquotes}',
     ];
-    if (o.hasBib) pre.push(`\\usepackage[style=${bibStyle},backend=biber]{biblatex}`, '\\addbibresource{refs.bib}');
+    if (o.hasBib) pre.push(`\\usepackage[style=${bibStyle},backend=bibtex]{biblatex}`, '\\addbibresource{refs.bib}');
     pre.push('\\usepackage{hyperref}', '\\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue,citecolor=black}');
     pre.push(`\\title{${texEscape(o.title || '')}}`, '\\author{}', `\\date{${texEscape(o.date || '')}}`, '', '\\begin{document}', '\\maketitle', '');
     const post = [];
@@ -527,6 +530,7 @@
   Object.assign(BridgeI18n.DICT.es, {
     'dlv.menu.docx': 'Exportar a Word (.docx)',
     'dlv.menu.tex': 'Exportar a LaTeX (.zip con .tex y .bib)',
+    'dlv.menu.pdf': 'Compilar a PDF (LaTeX)',
     'dlv.msg.docx': 'Exportar esta respuesta a Word',
     'dlv.msg.check': 'Revisar estilo',
     'dlv.working': 'Preparando el archivo…',
@@ -564,6 +568,7 @@
   Object.assign(BridgeI18n.DICT.en, {
     'dlv.menu.docx': 'Export to Word (.docx)',
     'dlv.menu.tex': 'Export to LaTeX (.zip with .tex and .bib)',
+    'dlv.menu.pdf': 'Compile to PDF (LaTeX)',
     'dlv.msg.docx': 'Export this answer to Word',
     'dlv.msg.check': 'Check style',
     'dlv.working': 'Preparing the file…',
@@ -673,20 +678,37 @@
     } catch (e) { console.error(e); toast(t('dlv.fail')); }
   }
 
-  async function exportTex(messages, title) {
+  // main.tex (+ refs.bib si hay DOI) del chat; null si no hay nada que exportar.
+  async function texFiles(messages, title) {
     const items = chatItems(messages);
-    if (!items.length) { toast(t('dlv.empty')); return; }
+    if (!items.length) { toast(t('dlv.empty')); return null; }
     toast(t('dlv.working'));
     const dois = doisOf(messages);
     let bib = '';
     if (dois.length) { try { bib = await bibtexOf(dois); if (!bib) throw new Error('empty'); } catch { toast(t('dlv.bibtexFail')); bib = ''; } }
+    const date = new Date().toLocaleDateString(BridgeI18n.locale, { dateStyle: 'long' });
+    const tex = buildTex({ title, date, items, lang: BridgeI18n.lang, style: styleNow(), hasBib: !!bib, notice: t('prov.aiNotice') });
+    const files = [{ name: 'main.tex', data: tex }];
+    if (bib) files.push({ name: 'refs.bib', data: bib });
+    return files;
+  }
+
+  async function exportTex(messages, title) {
     try {
-      const date = new Date().toLocaleDateString(BridgeI18n.locale, { dateStyle: 'long' });
-      const tex = buildTex({ title, date, items, lang: BridgeI18n.lang, style: styleNow(), hasBib: !!bib, notice: t('prov.aiNotice') });
-      const files = [{ name: 'main.tex', data: tex }];
-      if (bib) files.push({ name: 'refs.bib', data: bib });
+      const files = await texFiles(messages, title);
+      if (!files) return;
       saveBlob(slug(title) + '-' + new Date().toISOString().slice(0, 10) + '.zip', zip(files), 'application/zip');
       toast(t('dlv.saved'));
+    } catch (e) { console.error(e); toast(t('dlv.fail')); }
+  }
+
+  // Compilar a PDF con Tectonic (latex.js) y verlo en el panel lateral.
+  async function compileTex(messages, title) {
+    if (!window.BridgeLatex?.openFiles) return;
+    try {
+      const files = await texFiles(messages, title);
+      if (!files) return;
+      await BridgeLatex.openFiles({ files: Object.fromEntries(files.map((f) => [f.name, f.data])), main: 'main.tex', title });
     } catch (e) { console.error(e); toast(t('dlv.fail')); }
   }
 
@@ -839,6 +861,7 @@
     const chat = () => ({ msgs: H().state.messages, title: H().state.title || t('chat.untitled') });
     add('docx', 'dlv.menu.docx', () => { const c = chat(); exportDocx(c.msgs, c.title, false); });
     add('tex', 'dlv.menu.tex', () => { const c = chat(); exportTex(c.msgs, c.title); });
+    if (window.BridgeLatex || document.querySelector('script[src="latex.js"]')) add('pdf', 'dlv.menu.pdf', () => { const c = chat(); compileTex(c.msgs, c.title); });
   }
 
   function decorateMessages() {
@@ -896,5 +919,5 @@
   }
   init();
 
-  window.BridgeDeliver = { _core: core, exportDocx, exportTex, openCheck, injectCharts, systemNote, ltEnabled: ltOn };
+  window.BridgeDeliver = { _core: core, exportDocx, exportTex, compileTex, openCheck, injectCharts, systemNote, ltEnabled: ltOn };
 })();

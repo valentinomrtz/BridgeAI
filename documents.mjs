@@ -314,8 +314,26 @@ export function createDocuments({ dataDir }) {
     return true;
   }
 
+  // Guardar un PDF generado por BridgeAI (latex.mjs): mismo almacén y mismo visor que los adjuntos.
+  async function saveFile(name, buf) {
+    const n = safeName(name);
+    const k = KINDS[path.extname(n).toLowerCase()];
+    if (!k || k.kind !== 'pdf') throw new ToolError('saveFile: solo PDF');
+    let ex = { text: '' };
+    try { ex = await withTimeout(extractPdf(buf), 20_000, 'timeout'); } catch { /* sin texto: el visor sigue funcionando */ }
+    const text = (ex.text || '').slice(0, MAX_TEXT_CHARS);
+    const id = randomBytes(12).toString('hex');
+    const dir = dirOf(id);
+    await fs.mkdir(dir);
+    const meta = { id, name: n, kind: 'pdf', size: buf.length, chars: text.length, ...(ex.pages ? { pages: ex.pages } : {}), generated: true, created: Date.now() };
+    await fs.writeFile(path.join(dir, 'file'), buf);
+    await fs.writeFile(path.join(dir, 'text.txt'), text, 'utf8');
+    await fs.writeFile(path.join(dir, 'meta.json'), JSON.stringify(meta));
+    return meta;
+  }
+
   const tools = {
     read_document: { mutating: false, run: (_store, args) => readDocument(args || {}) },
   };
-  return { handle, tools, readDocument };
+  return { handle, tools, readDocument, saveFile };
 }

@@ -90,7 +90,7 @@
       '<div class="ap-resize" data-i18n-title="art.resize"></div>' +
       '<div class="ap-head"><div class="ap-titles"><div class="ap-title"></div><div class="ap-type"></div></div>' +
       '<div class="ap-tabs" role="tablist"><button type="button" data-tab="preview" class="on" data-i18n="art.preview"></button><button type="button" data-tab="code" data-i18n="art.code"></button></div>' +
-      '<div class="ap-actions"><button type="button" class="ap-btn" data-act="copy" data-i18n="common.copy"></button>' +
+      '<div class="ap-actions"><span class="ap-extra"></span><button type="button" class="ap-btn" data-act="copy" data-i18n="common.copy"></button>' +
       '<button type="button" class="ap-btn" data-act="download">' + ICON_DOWN + '<span data-i18n="art.download"></span></button>' +
       '<button type="button" class="ap-icon" data-act="close" data-i18n-title="common.close" data-i18n-aria-label="common.close">' + ICON_CLOSE + '</button></div></div>' +
       '<div class="ap-body"><iframe class="ap-frame" sandbox="allow-scripts" data-i18n-title="art.frameTitle"></iframe><pre class="ap-code hidden"><code></code></pre><iframe class="ap-doc hidden" data-i18n-title="art.frameTitle"></iframe></div>';
@@ -112,6 +112,7 @@
       if (b.dataset.act === 'close') closePanel();
       else if (b.dataset.act === 'copy') copy(panel.src);
       else if (b.dataset.act === 'download' && panel.doc) {
+        if (!panel.doc.url) return;
         const a = document.createElement('a');
         a.href = panel.doc.url; a.download = panel.doc.name;
         document.body.appendChild(a); a.click(); a.remove();
@@ -147,6 +148,14 @@
     panel.tab = tab;
     const r = panel.root;
     r.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    if (panel.doc) {
+      // Documento con código (latex.js): Vista previa = PDF (o aviso), Código = fuente.
+      r.querySelector('.ap-frame').classList.add('hidden');
+      r.querySelector('.ap-code').classList.toggle('hidden', tab !== 'code');
+      r.querySelector('.ap-doc').classList.toggle('hidden', tab === 'code' || !panel.doc.url || !!panel.doc.overlay);
+      r.querySelector('.ap-overlay')?.classList.toggle('hidden', tab === 'code');
+      return;
+    }
     r.querySelector('.ap-frame').classList.toggle('hidden', tab !== 'preview');
     r.querySelector('.ap-code').classList.toggle('hidden', tab !== 'code');
   }
@@ -172,20 +181,30 @@
   function leaveDoc() {
     if (!panel.doc) return;
     panel.doc = null;
-    panel.root.classList.remove('ap-docmode');
+    panel.root.classList.remove('ap-docmode', 'ap-texmode');
+    panel.root.querySelector('.ap-extra').replaceChildren();
+    panel.root.querySelector('.ap-overlay')?.remove();
     const f = panel.root.querySelector('.ap-doc');
     f.classList.add('hidden');
     f.removeAttribute('src');
   }
 
-  function openDoc(key, { title, typeLabel, url, name }) {
+  // Opcional (latex.js): code (pestañas Vista previa / Código), extra (botones propios),
+  // overlay (elemento en lugar del PDF: compilando, errores…) y tab inicial.
+  function openDoc(key, { title, typeLabel, url, name, code, extra, overlay, tab }) {
     if (!panel.root) buildPanel();
     clearTimeout(panel.timer);
     const r = panel.root;
     if (!panel.doc) { r.querySelector('.ap-frame').srcdoc = ''; panel.lastDoc = ''; }
-    panel.key = key; panel.type = null; panel.src = '';
-    panel.doc = { url, name };
+    const sameUrl = panel.doc && panel.doc.url === url && url;
+    panel.key = key; panel.type = null; panel.src = code || '';
+    panel.doc = { url, name, overlay: overlay || null };
     r.classList.add('ap-docmode');
+    r.classList.toggle('ap-texmode', code != null);
+    r.querySelector('.ap-code code').textContent = code || '';
+    r.querySelector('.ap-extra').replaceChildren(...(extra || []));
+    r.querySelector('.ap-overlay')?.remove();
+    if (overlay) { overlay.classList.add('ap-overlay'); r.querySelector('.ap-body').appendChild(overlay); }
     r.querySelector('.ap-title').textContent = title;
     r.querySelector('.ap-type').textContent = typeLabel || '';
     r.querySelector('.ap-frame').classList.add('hidden');
@@ -193,8 +212,12 @@
     const f = r.querySelector('.ap-doc');
     f.classList.remove('hidden');
     // Recargar para que el visor salte a #page=N aunque solo cambie el fragmento.
-    f.src = 'about:blank';
-    setTimeout(() => { if (panel.doc?.url === url) f.src = url; }, 30);
+    if (!url) f.removeAttribute('src');
+    else if (!(sameUrl && code != null)) {
+      f.src = 'about:blank';
+      setTimeout(() => { if (panel.doc?.url === url) f.src = url; }, 30);
+    }
+    setTab(code != null && tab === 'code' ? 'code' : 'preview');
     r.classList.remove('hidden');
     $('app').classList.add('artifact-open');
     markActive();
@@ -351,10 +374,11 @@
   document.addEventListener('bridgeai:lang', () => {
     if (!panel.root) return;
     const r = panel.root;
+    if (panel.doc || !TYPES[panel.type]) return; // los documentos los repinta su dueño
     r.querySelector('.ap-title').textContent = guessTitle(panel.type, panel.src);
     r.querySelector('.ap-type').textContent = TYPES[panel.type].label;
   });
 
   buildExport();
-  window.BridgeArtifacts = { enhance, userActions, openPanel, openDoc, closePanel, toMarkdown, _classify: classify };
+  window.BridgeArtifacts = { enhance, userActions, openPanel, openDoc, closePanel, toMarkdown, _classify: classify, isOpen: (key) => !!panel.root && !panel.root.classList.contains('hidden') && panel.key === key };
 })();

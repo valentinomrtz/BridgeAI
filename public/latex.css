@@ -1,0 +1,41 @@
+/* LaTeX (latex.js): tarjeta, estados del panel, diálogo de instalación. Solo variables del tema. */
+
+/* Tarjeta: misma base que .artifact-card, con dos botones */
+.ltx-card .ltx-btns { flex: none; display: flex; gap: 6px; }
+.ltx-card .ltx-code { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--text-dim); border: 1px solid var(--border); background: var(--bg); }
+.ltx-card .ltx-code:hover { color: var(--text); background: var(--bg-hover); }
+.ltx-card button:disabled { opacity: .5; cursor: default; }
+.ltx-card.ltx-bad .ac-sub { color: var(--danger, #c0392b); }
+
+/* Panel: pestañas y copiar visibles en modo documento con código; el «Descargar» genérico lo sustituyen los botones propios */
+#artifact-panel.ap-docmode.ap-texmode .ap-tabs { display: flex; }
+#artifact-panel.ap-docmode.ap-texmode [data-act="copy"] { display: inline-flex; }
+#artifact-panel.ap-texmode [data-act="download"] { display: none; }
+#artifact-panel .ap-extra { display: contents; }
+#artifact-panel .ap-overlay.hidden { display: none; }
+
+.ltx-state { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 28px; text-align: center; background: var(--bg); }
+.ltx-state .muted { max-width: 440px; font-size: 13px; margin: 0; }
+.ltx-state-title { font-weight: 600; font-size: 15px; color: var(--text); }
+.ltx-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: ltx-spin .9s linear infinite; }
+@keyframes ltx-spin { to { transform: rotate(360deg); } }
+
+.ltx-state.ltx-error { justify-content: flex-start; align-items: stretch; text-align: left; }
+.ltx-errors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ltx-errors li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 9px; background: var(--bg-elev); border: 1px solid var(--border); font-size: 13px; }
+.ltx-line { flex: none; font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 6px; background: var(--bg-side); color: var(--danger, #c0392b); }
+.ltx-msg { color: var(--text); font-family: var(--mono); font-size: 12.5px; word-break: break-word; }
+.ltx-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ltx-log summary { cursor: pointer; font-size: 13px; color: var(--text-dim); }
+.ltx-log pre { margin: 8px 0 0; padding: 10px 12px; max-height: 260px; overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 9px; color: var(--text-dim); }
+
+/* Diálogo de instalación */
+.ltx-dialog .ltx-points { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-dim); font-size: 14px; }
+.ltx-source { font-size: 12px; word-break: break-all; }
+.ltx-source a { color: var(--accent-text); }
+.ltx-progress { display: flex; flex-direction: column; gap: 6px; }
+.ltx-progress.hidden { display: none; }
+.ltx-bar { height: 6px; border-radius: 3px; background: var(--bg-elev); overflow: hidden; }
+.ltx-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.ltx-ptext { font-size: 13px; color: var(--text-dim); }
+.ltx-set-status { font-size: 14px; margin: 4px 0 10px; color: var(--text-dim); }
