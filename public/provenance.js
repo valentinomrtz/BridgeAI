@@ -146,6 +146,7 @@
       if (p) {
         log.tools.push(...p.tools); log.code.push(...p.code);
         if (p.style && !log.styles.includes(p.style)) log.styles.push(p.style);
+        if (p.research) log.research = (log.research || 0) + 1; // modo Investigación (research.js)
         if (p.at) { if (!log.first || p.at < log.first) log.first = p.at; if (p.at > log.last) log.last = p.at; }
       }
       for (const it of m.refcheck?.items || []) if (it.d) log.dois.push(cleanDoi(it.d));
@@ -262,6 +263,9 @@
     if (uses.includes('refs') || uses.includes('search')) extra.push(es
       ? 'Las referencias bibliográficas se contrastaron con las bases Crossref/OpenAlex y se comprobaron manualmente.'
       : 'The references were cross-checked against Crossref/OpenAlex and verified manually.');
+    if (log.research) extra.push(es
+      ? 'La búsqueda bibliográfica, el cribado por título y resumen, la extracción de datos a una tabla de evidencias y la síntesis se realizaron con un flujo asistido por IA (modo Investigación de BridgeAI, con diagrama PRISMA 2020); los resultados se revisaron manualmente.'
+      : 'The literature search, title and abstract screening, data extraction into an evidence table and the synthesis were carried out with an AI-assisted workflow (BridgeAI Research mode, with a PRISMA 2020 diagram); the results were reviewed manually.');
     if (log.tools.length || log.code.length) extra.push(es
       ? 'El registro de consultas y código ejecutado se conserva y puede facilitarse a quien lo solicite.'
       : 'The log of queries and executed code is retained and can be provided on request.');

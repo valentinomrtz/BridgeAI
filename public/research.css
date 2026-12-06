@@ -1,0 +1,42 @@
+/* Modo Investigación (research.js, prefijo res-). Solo variables del tema. */
+.res-chip.on { color: var(--accent-text); background: var(--bg-hover); }
+.res-chip span { font-size: 12.5px; }
+.res-chip span:empty { display: none; }
+#composer.res-mode { border-color: var(--accent); }
+
+.res-plan { margin: 8px 0 10px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--radius, 12px); background: var(--bg-elev); display: flex; flex-direction: column; gap: 10px; }
+.res-plan-title { font-weight: 600; color: var(--text); }
+.res-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-dim); flex: 1 1 auto; min-width: 0; }
+.res-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.res-small { flex: 1 1 120px; }
+.res-input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font: inherit; font-size: 13.5px; outline: none; width: 100%; box-sizing: border-box; }
+textarea.res-input { resize: vertical; line-height: 1.45; }
+.res-input:focus { border-color: var(--accent); }
+.res-input:disabled { opacity: .55; }
+.res-check { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--text-dim); cursor: pointer; }
+.res-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+
+.res-progress { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+.res-progress .btn, .res-tools .btn { padding: 4px 10px; font-size: 12.5px; }
+.res-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.res-dim { color: var(--text-dim); font-size: 12.5px; }
+
+.res-log, .res-xcheck { margin: 8px 0; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; background: var(--bg-elev); font-size: 13px; }
+.res-log > summary, .res-xcheck > summary { cursor: pointer; color: var(--text-dim); }
+.res-xcheck > summary b { color: var(--text); font-weight: 600; }
+.res-table-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; margin-top: 6px; }
+.res-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.res-table th, .res-table td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: top; }
+.res-table th { position: sticky; top: 0; background: var(--bg-elev); color: var(--text-dim); font-weight: 600; }
+.res-table a { color: var(--accent-text); text-decoration: none; }
+.res-table a:hover { text-decoration: underline; }
+.res-dec { white-space: nowrap; font-weight: 600; }
+.res-dec-in .res-dec { color: var(--accent-text); }
+.res-dec-out .res-dec, .res-dec-cap .res-dec { color: var(--text-faint); }
+.res-dec-un .res-dec { color: var(--warn, var(--danger)); }
+
+.res-issues { margin: 6px 0 4px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.res-badge { font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); color: var(--text-dim); }
+.res-sev-high .res-badge { color: var(--danger); border-color: var(--danger); }
+.res-sev-medium .res-badge { color: var(--warn, var(--text-dim)); border-color: var(--warn, var(--border)); }
+.res-check input { width: auto; margin: 0; flex: none; }

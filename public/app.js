@@ -504,6 +504,7 @@
     window.BridgeArtifacts?.enhance(el, m, index);
     window.BridgeAcademic?.decorate(el, m);
     window.BridgeDocs?.decorate(el, m);
+    window.BridgeResearch?.decorate(el, m);
 
     if (!m.streaming) {
       const meta = document.createElement('div');
@@ -868,7 +869,9 @@
 
     let failedRounds = 0;
     try {
-      for (let round = 0; ; round++) {
+      // Modo Investigación (research.js): canal guiado por el cliente en vez del bucle de herramientas.
+      if (window.BridgeResearch?.claims(history)) await window.BridgeResearch.run({ reply, history, signal: controller.signal, paint, paintNow, web, model: state.model });
+      else for (let round = 0; ; round++) {
         const body = { messages: convo, stream: true };
         if (toolDefs.length) { body.tools = toolDefs; body.tool_choice = 'auto'; }
         if (state.model !== 'auto') body.model = state.model;
