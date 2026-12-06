@@ -25,12 +25,14 @@
       el.classList.toggle('sel', on);
       el.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+    document.dispatchEvent(new CustomEvent('bridgeai:theme', { detail: { id } }));
   }
   apply(saved);
 
   function commit() {
     saved = current;
     try { localStorage.setItem(KEY, saved); } catch (_) {}
+    document.dispatchEvent(new CustomEvent('bridgeai:theme-commit', { detail: { id: saved } }));
   }
   function revert() { if (current !== saved) apply(saved); }
 
