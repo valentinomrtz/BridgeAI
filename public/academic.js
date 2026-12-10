@@ -404,6 +404,12 @@
     return b;
   }
 
+  // Botón «⬇ PDF» (papers.js): descarga a Documentos\BridgeAI\AAAA_MM_DD o Sci-Hub.
+  function addPdf(parent, getPaper) {
+    const pb = window.BridgePapers?.button(getPaper);
+    if (pb) parent.append(pb.button, pb.box);
+  }
+
   function papersList(items, noSave) {
     const list = el('div', 'acad-papers');
     for (const p of items) {
@@ -417,6 +423,7 @@
       row.appendChild(meta);
       const sb = noSave ? null : saveButton(() => ({ doi: p.d, pmid: p.pm, arxiv_id: p.ax, title: p.t, authors: p.a, year: p.y, venue: p.v, url: p.u, oa_pdf: p.oa }));
       if (sb) row.appendChild(sb);
+      addPdf(row, () => ({ doi: p.d, title: p.t, authors: p.a, year: p.y, oa_pdf: p.oa }));
       list.appendChild(row);
     }
     return list;
@@ -440,6 +447,7 @@
         if (it.s !== 'not_found' && it.s !== 'error') {
           const sb = saveButton(() => ({ doi: it.d, title: it.t, authors: it.a, year: it.y }));
           if (sb) m.appendChild(sb);
+          addPdf(m, () => ({ doi: it.d, title: it.t, authors: it.a, year: it.y }));
         }
       }
       for (const d of it.diff || []) m.appendChild(el('div', 'acad-diff', d));
@@ -786,7 +794,7 @@
     if ($('academic-settings')?.childElementCount) buildSettings();
   });
 
-  function init(opts) { Object.assign(ctx, opts || {}); window.BridgeLibrary?.init?.(ctx); }
+  function init(opts) { Object.assign(ctx, opts || {}); window.BridgeLibrary?.init?.(ctx); window.BridgePapers?.init?.(ctx); }
 
   if (window.BridgeTools) {
     for (const n of NAMES) {

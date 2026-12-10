@@ -17,7 +17,7 @@ const MAX_REDIRECTS = 5;
 const DEFAULT_CHARS = 20_000;
 const MAX_CHARS = 60_000;
 const UA_BRIDGE = 'Mozilla/5.0 (compatible; BridgeAI/1.0; +https://github.com/valentinomrtz/BridgeAI)';
-const UA_BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+export const UA_BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 // ---------- Direcciones bloqueadas ----------
 function ipv4Private(ip) {
@@ -114,7 +114,7 @@ function requestOnce(u, ua) {
   });
 }
 
-async function download(rawUrl, ua = UA_BRIDGE) {
+export async function download(rawUrl, ua = UA_BRIDGE) {
   let u = checkUrl(rawUrl);
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
     let r;

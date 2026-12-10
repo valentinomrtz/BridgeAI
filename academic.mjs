@@ -582,6 +582,30 @@ export function createAcademic({ dataDir }) {
     return { is_oa: d.is_oa, oa_status: d.oa_status, oa_pdf: d.best_oa_location?.url_for_pdf || d.best_oa_location?.url || undefined };
   }
 
+  // URLs de PDF en acceso abierto (legales) para un DOI: OpenAlex, Unpaywall (si hay email) y arXiv.
+  async function pdfLocations(rawDoi) {
+    const doi = cleanDoi(rawDoi);
+    if (!doi) return [];
+    const out = [];
+    const add = (url, source) => { if (url && /^https?:\/\//i.test(url) && !out.some((x) => x.url === url)) out.push({ url, source }); };
+    const ax = doi.match(/^10\.48550\/arxiv\.(.+)$/i);
+    if (ax) add('https://arxiv.org/pdf/' + ax[1], 'arXiv');
+    const w = await getJson(`https://api.openalex.org/works/${encodeURIComponent('doi:' + doi)}?${qs({ select: 'best_oa_location,locations', ...oaAuth() })}`).catch(() => null);
+    if (w) {
+      add(w.best_oa_location?.pdf_url, 'OpenAlex');
+      for (const l of w.locations || []) if (l.is_oa) add(l.pdf_url, l.source?.display_name || 'OpenAlex');
+    }
+    if (email()) {
+      const d = await getJson(`https://api.unpaywall.org/v2/${encodeURIComponent(doi)}?${qs({ email: email() })}`).catch(() => null);
+      add(d?.best_oa_location?.url_for_pdf, 'Unpaywall');
+      for (const l of d?.oa_locations || []) add(l.url_for_pdf, 'Unpaywall');
+      // Sin enlace directo al PDF: la página de aterrizaje suele declarar citation_pdf_url.
+      for (const l of d?.oa_locations || []) if (!l.url_for_pdf) add(l.url_for_landing_page, 'Unpaywall');
+    }
+    if (w) for (const l of w.locations || []) if (l.is_oa && !l.pdf_url) add(l.landing_page_url, l.source?.display_name || 'OpenAlex');
+    return out.slice(0, 8);
+  }
+
   // --- Búsquedas ---
   async function searchOpenAlex(q, o) {
     const filter = [];
@@ -1199,7 +1223,7 @@ export function createAcademic({ dataDir }) {
     return undefined;
   }
 
-  return { tools, handle, settings: view, library, _internal: { verifyOne, guessTitle, refYear, parseId, get } };
+  return { tools, handle, settings: view, library, pdfLocations, _internal: { verifyOne, guessTitle, refYear, parseId, get } };
 }
 
 // Texto de bibliografía: cursivas en markdown, sin HTML ni numeración ("1." o "[1]").

@@ -12,6 +12,7 @@ import { createUpdater } from './update.mjs';
 import { createAcademic } from './academic.mjs';
 import { createDocuments } from './documents.mjs';
 import { createLatex } from './latex.mjs';
+import { createPapers } from './papers.mjs';
 
 const PORT = Number(process.env.FREECHAT_PORT || 3010);
 const UPSTREAM = new URL(process.env.FREELLMAPI_URL || 'http://127.0.0.1:3001');
@@ -94,6 +95,8 @@ const documents = createDocuments({ dataDir: join(ROOT_DIR, 'data') });
 Object.assign(TOOLS, documents.tools);
 // LaTeX con Tectonic (descarga bajo demanda): /bridge/latex/*.
 const latex = createLatex({ dataDir: join(ROOT_DIR, 'data'), root: ROOT_DIR, documents });
+// PDFs de artículos en Documentos\BridgeAI\AAAA_MM_DD: /bridge/papers*.
+const papers = createPapers({ dataDir: join(ROOT_DIR, 'data'), academic });
 const iconApi = createIcon({ dataDir: join(ROOT_DIR, 'data'), root: ROOT_DIR });
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const sessionCache = new Map(); // token -> caduca (ms)
@@ -208,6 +211,7 @@ async function bridgeInner(req, res) {
     if (await handleFeatures(features, req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     if (await academic.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     if (await iconApi.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
+    if (await papers.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     if (await latex.handle(req, readBody, (status, body) => (sendJson(res, status, body), true)) !== undefined) return;
     sendJson(res, 404, { error: L('No encontrado', 'Not found') });
   } catch (err) {

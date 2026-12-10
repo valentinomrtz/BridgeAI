@@ -327,6 +327,8 @@
     });
     det.append(sum, ta);
     if (it.notes) det.open = true;
+    const pb = window.BridgePapers?.button(() => ({ doi: it.doi, title: it.title, authors: it.authors, year: it.year, oa_pdf: it.oa_pdf }));
+    if (pb) main.append(pb.button, pb.box);
     main.append(tagIn, det);
 
     const side = el('div', 'lib-side');

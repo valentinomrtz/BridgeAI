@@ -50,3 +50,12 @@ div.acad-refline { padding: 6px 12px; }
 .acad-save { margin-top: 4px; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 11.5px; padding: 2px 8px; cursor: pointer; }
 .acad-save:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .acad-save.acad-saved { color: var(--ok); border-color: var(--ok); cursor: default; }
+
+/* Descarga de PDF (papers.js) */
+.pdf-wrap { display: inline-block; margin-left: 6px; }
+.lib-main > .pdf-wrap { margin-left: 0; }
+.pdf-box { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--ok); border-radius: 8px; font-size: 12.5px; color: var(--text); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pdf-box.pdf-warn { border-color: var(--border); }
+.pdf-box .pdf-act { margin-top: 0; text-decoration: none; display: inline-block; }
+.pdf-box .pdf-file { word-break: break-all; }
+.pdf-hint { font-size: 11.5px; }

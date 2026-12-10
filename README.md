@@ -124,6 +124,15 @@ Si no se pudo comprobar (❔) se indica así; nunca se marca como válida. La co
 
 Guarda cada artículo encontrado en tu **biblioteca de referencias** (con etiquetas y exportación), lee tu **Zotero local** y explora el **grafo de citas** de un trabajo. Todo en tu equipo, en `data/`.
 
+### ⬇️ Descargar PDFs a Documentos\BridgeAI
+
+Cada artículo con DOI (en las tarjetas de búsqueda, verificación y en la biblioteca) tiene un botón **⬇ Descargar PDF**:
+
+1. BridgeAI busca una versión **en acceso abierto** (OpenAlex, Unpaywall si pones tu email, arXiv y repositorios) y la guarda en **`Documentos\BridgeAI\AAAA_MM_DD\`**: una carpeta por día (se crea la primera vez que descargas algo ese día), con nombres tipo `Apellido 2021 - Título.pdf`. Si ya lo habías descargado, no lo duplica. **📂 Mostrar en la carpeta** lo abre en el Explorador.
+2. Si no hay versión en abierto (o la editorial bloquea descargas automáticas), te avisa y ofrece **🔓 Abrir en Sci-Hub** (`www.sci-hub.box/<DOI>`) en tu navegador. Sci-Hub pide verificar que eres humano en cada consulta, por eso no se consulta de forma automática: si el PDF aparece, lo descargas y pulsas **📥 Importar desde Descargas**, que mueve a la carpeta del día el PDF más reciente de tu carpeta Descargas (últimos 30 min) con el nombre correcto. Si Sci-Hub no lo encuentra, ese documento no está allí.
+
+> El uso de Sci-Hub puede vulnerar los derechos de autor según tu país e institución; es decisión y responsabilidad tuya.
+
 ### 🧪 Modo Investigación
 
 Una revisión sistemática asistida, paso a paso y supervisable:
@@ -263,6 +272,7 @@ Para iniciar sesión se usan el email y la contraseña del panel de FreeLLMAPI; 
 | Consultas de búsqueda y DOI | Solo a las APIs académicas de la lista | Con Internet activado |
 | Tu email opcional | Crossref, OpenAlex y PubMed | Solo si lo escribes en *Ajustes → Fuentes académicas* |
 | Texto a revisar | LanguageTool | Solo si activas esa función |
+| URL del PDF en acceso abierto | El repositorio o revista que lo aloja | Solo al pulsar **⬇ Descargar PDF** |
 | Consulta de versiones | GitHub | Al entrar, como mucho cada 6 horas |
 
 Todo lo demás (memoria, habilidades, biblioteca, carpetas autorizadas, registros) queda en `data/` de tu equipo, fuera del repositorio. **No autorices carpetas con información privada**, no pegues contraseñas y no subas manuscritos en revisión por pares: usa el [modo confidencial](#-privacidad-y-confidencialidad) cuando proceda.
