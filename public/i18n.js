@@ -113,6 +113,7 @@
       'chat.failedRounds': '*(He parado: el modelo ha fallado 3 veces seguidas al usar las herramientas. Prueba otra vez o elige otro modelo en el selector.)*',
       'chat.stopped': '*(Respuesta detenida)*',
       'chat.errorLabel': '**Error:**',
+      'chat.switchingModel': 'Cambiando de modelo...',
 
       'err.http': 'Error {n}',
       'err.httpFull': 'Error HTTP {n}',
@@ -461,6 +462,7 @@
       'chat.failedRounds': '*(I stopped: the model failed 3 times in a row while using tools. Try again or pick another model in the selector.)*',
       'chat.stopped': '*(Response stopped)*',
       'chat.errorLabel': '**Error:**',
+      'chat.switchingModel': 'Switching model...',
 
       'err.http': 'Error {n}',
       'err.httpFull': 'HTTP error {n}',

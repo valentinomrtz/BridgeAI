@@ -490,6 +490,13 @@
       for (const s of m.steps) steps.appendChild(BridgeTools.renderStep(s, (ok) => state.pendingDecision?.(ok)));
       el.appendChild(steps);
     }
+    for (const sw of m.switches || []) {
+      const n = document.createElement('div');
+      n.className = 'model-switch';
+      n.textContent = '🔄 ' + t('chat.switchingModel') + ' ' + (sw.from ? sw.from + ' → ' : '→ ') + sw.to;
+      n.title = sw.error || '';
+      el.appendChild(n);
+    }
     const waiting = m.streaming && m.steps?.some((s) => s.status === 'pending' || s.status === 'running');
     const body = document.createElement('div');
     body.className = 'body';
@@ -679,7 +686,7 @@
     if (routed) { reply.meta.platform = routed.split('/')[0]; reply.meta.model = routed.split('/').slice(1).join('/'); }
     // Chat confidencial: cortar si respondió un proveedor que no es de confianza.
     const privRoute = res.ok && window.BridgePrivacy?.checkRoute(reply.meta);
-    if (privRoute) { res.body?.cancel().catch(() => {}); throw Object.assign(new Error(privRoute), { isApi: true }); }
+    if (privRoute) { res.body?.cancel().catch(() => {}); throw Object.assign(new Error(privRoute), { isApi: true, noFallback: true }); }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw Object.assign(new Error(err?.error?.message || t('err.httpFull', { n: res.status })), { isApi: true });
@@ -838,6 +845,38 @@
     }
   }
 
+  // ---------- Cambio automático de modelo ----------
+  // Si un modelo falla antes de escribir nada (el error rojo), se avisa con
+  // «Cambiando de modelo…» y se repite la misma petición con otro modelo disponible.
+  const MAX_MODEL_SWITCHES = 4;
+  const sameModel = (a, b) => !!a && !!b && (a === b || a.endsWith('/' + b) || b.endsWith('/' + a));
+  function nextModel(tried) {
+    return state.models.find((m) => m.id && !m.id.startsWith('auto') && m.id !== 'fusion'
+      && !tried.some((x) => sameModel(x, m.id))
+      && !window.BridgePrivacy?.modelBlocked?.(m.id) && !window.BridgePrivacy?.modelError?.(m.id))?.id || null;
+  }
+  // Llama al modelo y, si falla sin haber respondido, prueba con el siguiente.
+  async function streamWithFallback(body, signal, reply, paint, paintNow, tried) {
+    for (;;) {
+      const lenBefore = reply.content.length;
+      try {
+        return await streamOnce(body, signal, reply, paint);
+      } catch (err) {
+        if (err.name === 'AbortError' || !err.isApi || err.noFallback || reply.content.length !== lenBefore) throw err;
+        const failed = reply.meta.model || body.model || state.model;
+        if (failed && !tried.includes(failed)) tried.push(failed);
+        if (body.model && !tried.includes(body.model)) tried.push(body.model);
+        const next = (reply.switches?.length || 0) < MAX_MODEL_SWITCHES ? nextModel(tried) : null;
+        if (!next) throw err;
+        (reply.switches ||= []).push({ from: failed && !String(failed).startsWith('auto') ? modelName(failed) : '', to: modelName(next), error: err.message });
+        reply.meta = {};
+        body.model = next;
+        tried.push(next);
+        paintNow();
+      }
+    }
+  }
+
   async function complete() {
     const history = state.messages.filter((m) => !m.isError);
     const reply = { role: 'assistant', content: '', reasoning: '', streaming: true, meta: {}, steps: [] };
@@ -869,16 +908,20 @@
     };
 
     let failedRounds = 0;
+    const tried = state.model && !state.model.startsWith('auto') ? [state.model] : [];
     try {
       // Modo Investigación (research.js): canal guiado por el cliente en vez del bucle de herramientas.
       if (window.BridgeResearch?.claims(history)) await window.BridgeResearch.run({ reply, history, signal: controller.signal, paint, paintNow, web, model: state.model });
       else for (let round = 0; ; round++) {
         const body = { messages: convo, stream: true };
         if (toolDefs.length) { body.tools = toolDefs; body.tool_choice = 'auto'; }
-        if (state.model !== 'auto') body.model = state.model;
-        const privModel = window.BridgePrivacy?.modelError(state.model);
-        if (privModel) throw Object.assign(new Error(privModel), { isApi: true });
-        const { text, toolCalls } = await streamOnce(body, controller.signal, reply, paint);
+        // Tras un cambio automático, el resto de rondas sigue con el modelo que funcionó.
+        const switched = reply.switches?.length ? tried[tried.length - 1] : null;
+        if (switched) body.model = switched;
+        else if (state.model !== 'auto') body.model = state.model;
+        const privModel = window.BridgePrivacy?.modelError(body.model || state.model);
+        if (privModel) throw Object.assign(new Error(privModel), { isApi: true, noFallback: true });
+        const { text, toolCalls } = await streamWithFallback(body, controller.signal, reply, paint, paintNow, tried);
         if (!toolCalls.length) break;
         if (round >= MAX_TOOL_ROUNDS) {
           reply.content += '\n\n' + t('chat.maxRounds', { n: MAX_TOOL_ROUNDS });
@@ -900,6 +943,13 @@
         }
       }
       if (!reply.content && !reply.reasoning && !reply.steps.length) throw Object.assign(new Error(t('err.emptyReply')), { isApi: true });
+      // Modelo fijado que ha fallado: el selector se queda con el que sí ha respondido.
+      if (reply.switches?.length && state.model && !state.model.startsWith('auto')) {
+        state.model = tried[tried.length - 1];
+        localStorage.setItem(MODEL_KEY, state.model);
+        renderModelLabel();
+        if (state.activeId) api('/api/conversations/' + state.activeId, { method: 'PUT', body: JSON.stringify({ model: state.model }) }).catch(() => {});
+      }
     } catch (err) {
       if (err.name === 'AbortError') {
         if (!reply.content) reply.content = t('chat.stopped');
